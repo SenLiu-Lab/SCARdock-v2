@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Overview</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a href="index.html">Home</a>
+  <a class="active" href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a href="installation.html">Installation</a>
+  <a href="manual.html">Manual</a>
+  <a href="agent.html">Agent</a>
+  <a href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1 · MIT</span>
+</header>
+<main>
+<h1>Overview</h1>
+<p class="sub">What SCARdock 2.0 is, how the pipeline works, and what each part does. Author: Sen Liu (senliu.ctgu@gmail.com).</p>
+
+<h2>The idea</h2>
+<p>Covalent ligands react with a target residue (Cys, Met, Ser, …) — but you do not have to dock the
+reactive form. The <strong>SCAR strategy</strong> (Steric-Clashes Alleviating Receptor) dissects covalent
+docking: the target residue is <em>alleviated</em> in the receptor (e.g. Cys → Gly, removing the side chain),
+the covalent warhead is docked <em>non-covalently</em> into the now-available cavity, and the ligands whose
+docked conformations sit at the covalent bonding position are the covalent candidates. The 2023 SCARdock
+protocol ran this as a lab workflow; this package is that protocol as <strong>released software</strong>, with
+GPU engines and a conformation-level filter added.</p>
+
+<div class="note"><strong>Provenance.</strong> The SCAR strategy: Ai et al., <em>J. Chem. Inf. Model.</em> 2016,
+56(8):1563–1575. SCARdock (server + curated warhead datasets): Song et al., <em>ACS Omega</em> 2023,
+8(11):10397–10402. See the <a href="acknowledgements.html">Acknowledgements</a> page for more details.</div>
+
+<h2>The pipeline (current workflow schema)</h2>
+<pre class="pipeline">                        INPUTS (user)
+   ┌───────────────────────────────────────────────────────────────────────┐
+   │  PDB id / WT-PDB · covalent residue (res + chain + id) · library      │
+   │  (vendor SDF | SMILES/CSV | pre-made PDBQT) · filter values or a      │
+   │  reference ligand · engine + CPU/GPU budget                           │
+   └────────────────────────────┬──────────────────────────────────────────┘
+                                ▼
+  1  scarify ──────────► 01_scar/  (scar.json: bonding atom + box · scar.pdb · wt_clean.pdb)
+                                │
+                                ▼
+  2  receptor ─────────► 01_scar/receptor.pdbqt        [ADFRsuite prepare_receptor
+                                │                       |  MGLTools fallback]
+                                ▼
+  3  dbprep  ──────────► prepared_db/  ←── SHARED & REUSABLE across targets ──►
+                                │   (warhead table v5: 52 SMARTS · per-residue lists ·
+                                │    bonding_atoms.tsv · vendor_ids.tsv · pdbqt/ via meeko)
+                                ▼
+  4  dock      ─────────► 03_dock/<name>_out.pdbqt (multi-model poses) + engine_scores.json
+                          ┌───────────────────┬──────────────────────┬──────────────────────────┐
+                          │ --engine vina     │ --engine cli/pov     │ --engine gpu (SCARdock-gpu)│
+                          │ CPU Vina 1.2.x    │ PocketVina-GPU 0.4.x │ AutoDock-GPU v1.6          │
+                          │  or Vina 1.1.x    │ + P2Rank pocket 1    │ grid maps (ADFR autogrid)  │
+                          │ any x86 box       │ OpenCL GPU, ≥24 GB   │                            │
+                          └───────────────────┴──────────────────────┴──────────────────────────┘
+                          shards (parallel) · --ligand-parallel · resume-safe · Slurm mode
+                                │
+                                ▼
+  5  conf ─────────────► 04_conf/  (conformations.tsv · ligand_verdicts.tsv · results.jsonl)
+                          per-conformation rule filter:
+                            score ≤ --score-thr   AND   density ≤ --ad-thr   AND
+                            bonding-atom distance ≤ --dist-thr
+                          ligand PASSES if ≥1 of its top-10 conformations fulfils ALL three
+                          (attributed to the best RULE-PASSING conformation)
+                          optional: --ref <ligand> --ref-margin M  (reference-anchored mode)
+                          --max-out N  (default 50)
+                                │
+                                ▼
+  6  sdfout / sdfmeta ► 05_final/  (combined SDF keyed by vendor ID + metadata CSV)
+
+  7  handoff summary (counts, file locations, warnings, exact commands)
+
+  AI-AGENT ENTRY POINT:  agents/PROTOCOL_AGENT.md  drives steps 1–8 (see Agent page)
+  GPU ACCELERATION DATA: up to ~ 160x, see Improvements page</pre>
+
+<p class="small">Directory convention: <code>prepared_db/</code> (shared) → <code>01_scar/</code> → <code>02_sites/</code> →
+<code>03_dock/</code> → <code>04_conf/</code> → <code>05_final/</code>. Steps 2–6 repeat per target protein;
+step 1 runs once per library and is reused.</p>
+
+<table>
+<tr><th>Step</th><th>Does</th><th>Key outputs</th></tr>
+<tr><td><code>scarify</code></td><td>Builds the SCAR structure from a PDB id / wild-type PDB: applies the SCAR edit
+at the covalent residue (<code>--action auto|to_gly|delete</code>), records the <strong>bonding-atom coordinate</strong>
+(the covalent atom that will bond the warhead) and the docking box. Multi-chain aware.</td>
+<td><code>scar.json</code> (ref atom, box, provenance), <code>scar.pdb</code>, <code>wt_clean.pdb</code></td></tr>
+<tr><td><code>receptor</code></td><td>Prepares the docking receptor PDBQT <em>from <code>scar.pdb</code></em>
+(the SCAR-edited structure — Cys→Gly, no side chain) using ADFRsuite
+<code>prepare_receptor</code> (2023 recipe by default) or MGLTools.</td>
+<td><code>receptor.pdbqt</code></td></tr>
+<tr><td><code>dbprep</code></td><td>Prepares the library against the <strong>warhead table</strong>
+(curated v5 table: 52 warhead SMARTS; the covalent <em>bonding atom</em> is specified per
+target residue — per the case table: CYS→SG, SER→OG, THR→OG1, HIS→NE2, GLU→OE1, ASP→OD1,
+PYR→C2, …; unknown residues need an explicit <code>--bond-atom</code>, never guessed;
+data-driven and extensible). Emits per-residue warhead lists
+(<code>CYS.warheads.list</code> etc.), per-residue
+bonding-atom TSVs, and prepared PDBQTs (meeko) for every block.</td>
+<td>per-residue lists, <code>*.tsv</code>, <code>pdbqt/</code>, original SDF preserved</td></tr>
+<tr><td><code>dock</code></td><td>Docks the subset carrying the target residue's warhead
+(<code>--target-residue</code>) with the chosen engine. CPU Vina 1.1.2 (2023 protocol),
+PocketVina 0.3.0 GPU + P2Rank, AutoDock-GPU v1.6 grid-maps, legacy PocketVina.
+Parallel (shards × <code>--ligand-parallel</code>), resume-safe.</td>
+<td><code>&lt;name&gt;_out.pdbqt</code> multi-model poses, <code>engine_scores.json</code></td></tr>
+<tr><td><code>conf</code></td><td>The two-stage rule filter evaluated <strong>per conformation</strong>:
+score ≤ threshold, affinity density (score/heavy-atom) ≤ threshold, and covalent
+<bonding-atom distance</b> ≤ threshold. A ligand <strong>PASSES if ≥1 of its top-10
+conformations</strong> fulfils all three simultaneously. Reports each ligand's
+<em>best</em> vs <em>best rule-passing</em> conformation. Vendor IDs attached.
+Optional reference-anchored mode (<code>--ref --ref-margin</code>).</td>
+<td><code>conformations.tsv</code>, <code>ligand_verdicts.tsv</code>, <code>results.jsonl</code></td></tr>
+<tr><td><code>sdfout</code> / <code>sdfmeta</code></td><td>Exports the final results as a combined SDF
+(passing poses, stereo/E-Z + vendor/residue/bonding-atom/score keywords) and a
+meta-info CSV describing every field — self-describing output, no external lookups.</td>
+<td><code>combined.sdf</code>, <code>meta_info.csv</code></td></tr>
+</table>
+
+<h2>Engines</h2>
+<table>
+<tr><th>engine</th><th>backend</th><th>scoring scale</th><th>notes</th></tr>
+<tr><td><code>vina</code> (default)</td><td>CPU AutoDock Vina 1.1.2/1.2.x</td><td><strong>Vina (4-point)</strong></td>
+<td>original 2023 protocol; any x86 box</td></tr>
+<tr><td><code>pov</code></td><td>PocketVina 0.4.x + P2Rank 2.5 (OpenCL GPU)</td><td><strong>Vina (same family as <code>vina</code>)</strong></td>
+<td><strong>DEFAULT GPU PIPELINE (2026-11-17).</strong> GPU via OpenCL; box from P2Rank pocket (<code>scardock sites</code>) or SCAR box. Verified on an RTX 5090 (2026-11-17): AdoMetDC 11/11 covalent verdicts IDENTICAL to CPU Vina 1.1.2 (8/11 pass; SMM/M8E density, O8M bond — same borderlines; scores within ±0.3 kcal/mol; 15 ligands in 37 s)</td></tr>
+<tr><td><code>gpu</code></td><td><strong>SCARdock-gpu</strong> (AutoDock-GPU v1.6)</td><td><strong>AutoDock-4.2.6 FF — NOT Vina</strong></td>
+<td>Optional cross-validation engine — SCARdock is <em>not</em> calibrated on AD4 and its scale differs (calibrate before trusting hit lists). Needs grid maps (<code>--gridfld</code>/<code>SCARDOCK_GRIDFLD</code>); <strong>use its own test rule</strong> (AdoMetDC: best inter+intra ≤ −6.5, see <code>examples/adometdc/ADGPU_TEST.md</code>), never the Vina <code>--score-thr</code>. Verified on an RTX 5090: 12/12 covalent pass the relaxed rule (−9.05…−17.61); control ranking matches PocketVina (nsc354961 &gt; M2T ≈ N8M &gt; MGBG)</td></tr>
+<tr><td><code>api</code> / <code>cli</code></td><td>PocketVina (legacy 0.2.1 package)</td><td>Vina</td>
+<td>in-process API / bundled engine; NVIDIA GPU, VRAM ≥ 24 GB</td></tr>
+</table>
+
+<div class="note"><strong>Score-scale rule of thumb.</strong> The −8.0 / 0.28 thresholds are
+<strong>Vina-calibrated</strong>: they apply as-is to <code>vina</code>, <code>pov</code>, <code>api</code>, <code>cli</code>.
+For <code>gpu</code> (v1.6) use its own bar — its scores sit on the AutoDock-4-FF scale (on AdoMetDC the set spans −9.1…−17.6, a different ranking order from the Vina family), and SCARdock is not calibrated on AD4 — see <code>examples/adometdc/ADGPU_TEST.md</code> for the AdoMetDC test rule and expected results. When comparing against the 2023 protocol, stay on Vina-family engines.</div>
+
+<div class="warn"><strong>12-GB Volta note.</strong> Both OpenCL GPU engines die with
+<code>CL_OUT_OF_HOST_MEMORY</code> (driver reserves ~13.7 GiB per OpenCL context).
+Not fixable by memlock / driver branch / rebuilds — use <code>--engine vina</code> or a ≥ 24 GB card.</div>
+
+<h2>Filter semantics (two-stage, user-confirmed)</h2>
+<ul>
+<li><strong>Stage 1 (per ligand):</strong> best model score ≤ <code>--score-thr</code> (per-target value,
+e.g. −8.0) AND density (score/heavy-atom) ≤ <code>--ad-thr</code> (e.g. 0.28) — a coarse screen discarding most ligands.</li>
+<li><strong>Stage 2 (covalent potency, per conformation):</strong> a ligand <strong>PASSES if at least one of
+its top-10 conformations</strong> (by score, within <code>--energy-range</code>) satisfies <em>all three</em>:
+score ≤ <code>--score-thr</code> AND density ≤ <code>--ad-thr</code> AND
+covalent bonding-atom distance ≤ <code>--dist-thr</code> Å. The pass is attributed to the
+<strong>best rule-passing conformation</strong> (<code>best_passing_score</code>) — not the overall best,
+which may itself fail a gate. Up to 20 conformations/ligand are reported for manual inspection;
+<code>--max-out</code> caps the exported list (default 50).</li>
+<li><strong>Reference-anchored mode (optional):</strong> with <code>--ref REF</code>, the score bar becomes
+<code>q(ref) + ref-margin</code> where q(li) = ligand i's best rule-passing conformation score —
+an internal control that auto-calibrates the axis (also absorbs CPU↔GPU / run-to-run / version drift).
+<code>--ref-margin</code> defaults to 0 (candidate must bind at least as well as the reference; raise to accept slightly worse).</li>
+</ul>
+
+<h2>Validation (what this release reproduces)</h2>
+<table>
+<tr><th>Case</th><th>Result</th></tr>
+<tr><td><strong>AdoMetDC</strong> (3DZ5, PYR-68 pyruvoyl at the A/B interface, chains A+B; 11 covalent PYR-warhead controls + 4 non-covalent exclusions), CPU Vina 1.1.2 — v0.4.3 benchmark</td>
+<td><span class="ok">11/11 dock · 8/11 PASS</span> the 2023 three-criterion rule (≤ −7.3 / density ≤ −0.28 / bond ≤ 3.5 Å, top-10); the 3 misses are the same borderlines on GPU (SMM/M8E density, O8M bond 3.53 vs 3.5) — accepted baseline. <strong>PocketVina-GPU (RTX 5090): identical 11/11 verdicts</strong>, scores ±0.3, 15 ligands in 37 s. <code>gpu</code> v1.6 (cross-check, relaxed ≤ −6.5 rule): 12/12 pass (−9.05…−17.61); controls rank nsc354961 &gt; M2T ≈ N8M &gt; MGBG — same order as PocketVina. Full recipes: <code>examples/adometdc/</code> (incl. <code>ADGPU_TEST.md</code>).</td></tr>
+</table>
+
+<p class="small">Full run logs and scripts are recorded in the project records (PROGRESS.md).
+See <a href="improvements.html">Improvements</a> for the side-by-side with the 2023 protocol.</p>
+</main>
+<footer>SCARdock 2.0 · MIT license · <a href="acknowledgements.html">Citations &amp; acknowledgements</a></footer>
+</body>
+</html>

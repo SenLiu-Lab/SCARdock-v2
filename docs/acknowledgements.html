@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Acknowledgements &amp; Citations</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a href="index.html">Home</a>
+  <a href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a href="installation.html">Installation</a>
+  <a href="manual.html">Manual</a>
+  <a href="agent.html">Agent</a>
+  <a class="active" href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1</span>
+</header>
+<main>
+<h1>Acknowledgements &amp; Citations</h1>
+<p class="sub">Cite both the SCARdock method/papers and the software you actually used.
+Software author: Sen Liu (senliu.ctgu@gmail.com).</p>
+
+<h2>Cite this software</h2>
+<pre class="code">Sen Liu (2026). SCARdock 2.0: released software for SCAR covalent docking
+with GPU engines and conformation-level rule filtering. v2.0.1.
+https://github.com/SenLiu-Lab/SCARdock (software; MIT license)
+
+Preprint/paper (in preparation) — cite on publication.</pre>
+
+<h2>SCARdock method &amp; curated resources</h2>
+<ul>
+<li><strong>SCAR strategy (target: electrophilic PYR)</strong> (steric-clashes alleviating receptor):
+  Ai, Y.; Yu, L.; Tan, X.; Chai, X.; Liu, S. "Discovery of covalent ligands via
+  noncovalent docking by dissecting covalent docking based on a 'steric-clashes
+  alleviating receptor (SCAR)' strategy." <em>J. Chem. Inf. Model.</em> <strong>2016</strong>,
+  56(8), 1563–1575. DOI: 10.1021/acs.jcim.6b00334</li>
+<li><strong>SCARdock</strong> web server and manually curated resources (the server
+  provides three curated datasets: covalent complexes, 68 validated warheads targeting
+  11 residues, and a purchasable-compound catalog):
+  Song, Q.; Zeng, L.; Zheng, Q.; Liu, S. "SCARdock: a web server and manually curated
+  resource for discovering covalent ligands." <em>ACS Omega</em> <strong>2023</strong>,
+  8(11), 10397–10402. DOI: 10.1021/acsomega.2c08147 ·
+  Server: <a href="https://www.scardock.com">scardock.com</a> ·
+  standalone version: <a href="https://github.com/SenLiu-Lab/SCARdock-util">SenLiu-Lab/SCARdock-util</a> ·
+  project page: <a href="https://liugroup.site/scardock/">liugroup.site/scardock</a></li>
+<li><strong>SCARdock improvement (target: electrophilic PYR)</strong> (methodology improvements to SCARdock; achieved over 70% successful hit ratio):
+  Ai, Y.; Xu, S.; Zhang, Y.; Liu, Z.; Liu, S. "High-efficiency discovery and
+  structure–activity-relationship analysis of non-substrate-based covalent inhibitors
+  of S-adenosylmethionine decarboxylase." <em>J. Med. Chem.</em> <strong>2025</strong>,
+  68(15), 15483–15494. DOI: 10.1021/acs.jmedchem.4c03191</li>
+<li><strong>SCARdock application (target: nucleophilic SER) </strong> (MGL):
+  Wang, J.; Shi, X.; Wang, J.; Zheng, Q.; Shao, P.; Liu, S. "Discovery of new covalent
+  inhibitors of monoacylglycerol lipase with the nitrile warhead via SCARdock."
+  <em>Bioorg. Chem.</em> <strong>2025</strong>, 159, 108378.</li>
+  <li><strong>SCARdock application (target: nucleophilic CYS) </strong> (SUMO E1; protein-protein-interaction interface):
+  Zhang, S.; Li, J.; Wang, Z.; Jiao, Y.; Shi, X.; Ai, Y., Wang, J., Liu, S. "SUMO E1 covalent allosteric inhibitors modulate polyamine synthesis via the MAT2A-AdoMetDC axis."
+  <em>Bioorg. Chem.</em> <strong>2025</strong>, 164, 108930.</li>
+<li><strong>SCARdock application (drug repurposing) </strong> (AdoMetDC drug repurposing):
+  Zhang, Y.; Zheng, Q.; Zhou, Y.; Liu, S. "Repurposing clinical drugs as AdoMetDC
+  inhibitors using the SCAR strategy." <em>Front. Pharmacol.</em> <strong>2020</strong>, 11, 248.</li>
+  <li><strong>SCARdock workflow </strong> (SARS-CoV-2 covalent drugs):
+  Song, Q.; Wang, Z.; Liu, S. "Discovery of covalent drugs targeting the key enzymes of
+  SARS-CoV-2 using SCARdock." In: Roy K. (ed.) <em>In Silico Modeling of Drugs Against
+  Coronaviruses.</em> Methods in Pharmacology and Toxicology <strong>2021</strong>, 291–306.
+  Humana Press, New York, NY.</li>
+</ul>
+
+<h2>Docking engines &amp; scoring</h2>
+<ul>
+<li><strong>AutoDock Vina 1.1.2/1.2.x</strong> (<code>--engine vina</code>, the default CPU engine):
+  Vina release, <a href="https://github.com/dockbench/vina">dockbench/vina</a>;
+  for the 1.x line, see Trott, O.; Olson, A. J. <em>J. Comput. Chem.</em> <strong>2010</strong>,
+  31(2), 455–461.</li>
+<li><strong>PocketVina</strong> (<code>--engine pov</code> 0.4.x; <code>api</code>/<code>cli</code> legacy):
+  Sarigun, M.; Gok, M.; Kose, E. et al. (2025). <em>PocketVina Enables Scalable and Highly
+  Accurate Physically Valid Docking through Multi-Pocket Conditioning.</em>
+  arXiv:2506.20043. Project &amp; citing:
+  <a href="https://bioinformatics.mdc-berlin.de/PocketVina">bioinformatics.mdc-berlin.de/PocketVina</a>
+  (MPI for Molecular Physiology, Martin-Luther-King-Str. 55, 12489 Berlin ·
+  <a href="mailto:pocketvina-questions@mdc-berlin.de">pocketvina-questions@mdc-berlin.de</a>).</li>
+<li><strong>P2Rank</strong> (docking-box discovery, used by <code>scardock sites</code> and the
+  PocketVina path): Krivák, T.; Hokza, V. P2Rank: a GPU parallelized program for
+  prediction of ligand binding sites. <em>J. Cheminform.</em> <strong>2018</strong>, 10, 1–12.
+  DOI: 10.1186/s13321-018-0294-6 · <a href="https://p2rank.github.io">p2rank.github.io</a></li>
+<li><strong>Vina-GPU lineage</strong> (the GPU line PocketVina builds on):
+  Vina-GPU 2.1 (arXiv:2205.07222) and earlier Vina-GPU releases (2017; arXiv:1604.02894) —
+  see the PocketVina citing page for the full lineage.</li>
+<li><strong>AutoDock-GPU v1.6</strong> (<code>--engine gpu</code>, SCARdock-gpu engine):
+  AutoDock-GPU distribution, v1.6 (AutoDock-4.2.6 force-field scoring; grid-map based).</li>
+</ul>
+
+<h2>Preparation &amp; cheminformatics</h2>
+<ul>
+<li><strong>ADFRsuite</strong> — receptor/ligand PDBQT preparation
+  (<code>prepare_receptor</code>, 2023 recipe), ADFR suite
+  (GitHub: adfr-suite) and Open Babel (bond/charge/H repair) it depends on.</li>
+<li><strong>Meeko</strong> — PDBQT generation &amp; ligand parsing
+  (<a href="https://github.com/forlilab/meeko">forlilab/meeko</a>).</li>
+<li><strong>RDKit</strong> — SMARTS matching for warhead &amp; bonding-atom assignment and
+  supplier-ID extraction (BSD-licensed cheminformatics toolkit).</li>
+</ul>
+
+<h2>Acknowledgements</h2>
+<ul>
+<li>To the <strong><a href="http://liugroup.site">Sen-Liu group</a></strong>.</li>
+<li>To the <strong>PocketVina &amp; P2Rank teams</strong> for the
+  open-source GPU docking and pocket-discovery tools.</li>
+<li>To the <strong>AutoDock Vina</strong> and <strong>AutoDock-GPU</strong> communities for
+  the scoring engines.</li>
+</ul>
+
+<p class="small">Licenses: SCARdock package — MIT (see <code>LICENSE</code>).
+Third-party components are distributed under their own licenses
+(see <code>NOTICES.md</code> in the package).</p>
+</main>
+<footer>SCARdock 2.0 · MIT license · <a href="index.html">Home</a></footer>
+</body>
+</html>

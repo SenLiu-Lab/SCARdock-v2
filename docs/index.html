@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Home</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a class="active" href="index.html">Home</a>
+  <a href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a href="installation.html">Installation</a>
+  <a href="manual.html">Manual</a>
+  <a href="agent.html">Agent</a>
+  <a href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1 · MIT</span>
+</header>
+<main>
+<h1>SCARdock 2.0</h1>
+<p class="sub">Author: Sen Liu (senliu.ctgu@gmail.com) · MIT license</p>
+<p class="sub">SCARdock 2.0 — successor to the published 2023 SCARdock protocol — the SCAR
+("steric-clashes alleviating receptor") covalent-docking strategy as a single CLI: SCAR structure
+preparation, warhead-aware ligand database preparation, docking (CPU &amp; GPU engines), and
+conformation-level filtering.</p>
+
+<div class="grid">
+  <div class="card"><h3 style="margin-top:0">What it does</h3>
+  One command-line pipeline — <code>scarify → receptor → sites → dbprep → dock → conf → sdfout/sdfmeta</code> — that takes a PDB structure + covalent residue and a compound library, and returns the ligands whose <em>conformations</em> show covalent potency (score + density + bonding-atom distance), with vendor IDs.</div>
+  <div class="card"><h3 style="margin-top:0">Engines</h3>
+  <span class="tag">vina — CPU 1.1.2/1.2.x (default engine)</span>
+  <span class="tag">pov — PocketVina-GPU (default GPU pipeline)</span>
+  <span class="tag">gpu — AutoDock-GPU v1.6 (cross-validation)</span>
+  <span class="tag">api/cli — PocketVina legacy</span>
+  <p class="small">Vina-family (vina/pov/api/cli) scoring — the standard thresholds apply to all of them;
+  <code>gpu</code> is on the AutoDock-4-FF scale (uncalibrated — use its own test rule, see
+  <code>examples/adometdc/ADGPU_TEST.md</code>). Pocket/box discovery via P2Rank (<code>scardock sites</code>).
+  PocketVina-GPU verified on an RTX 5090: 11/11 covalent verdicts identical to CPU Vina 1.1.2 on the AdoMetDC set.</p></div>
+  <div class="card"><h3 style="margin-top:0">For AI agents</h3>
+  Shipped in the package: <code>agents/PROTOCOL_AGENT.md</code> — a complete, step-by-step brief with per-step CHECKs, so an AI agent can execute the full production protocol verbatim.</div>
+</div>
+
+<h2>Documentation pages</h2>
+<table>
+  <tr><th>Page</th><th>Contents</th></tr>
+  <tr><td><a href="overview.html">Overview</a></td><td>What SCARdock is, the pipeline, engine table, filter semantics, validation status.</td></tr>
+  <tr><td><a href="improvements.html">Improvements</a></td><td>What changed vs the original 2023 lab protocol, side by side.</td></tr>
+  <tr><td><a href="installation.html">Installation</a></td><td>Environment, dependencies, optional GPU engines, verification.</td></tr>
+  <tr><td><a href="manual.html">Manual</a></td><td>Step-by-step usage, flags, examples, troubleshooting.</td></tr>
+  <tr><td><a href="acknowledgements.html">Acknowledgements</a></td><td>Citations, tools &amp; data, license.</td></tr>
+</table>
+
+<h2>Quick start</h2>
+<pre><code># 1) build the SCAR structure (covalent residue edited; bonding atom + box recorded)
+scardock scarify  --pdb-id 3DZ5 --scar-site 68 --resname PYR --chain A --chain B \
+                  --action delete --bond-atom C --center -22.695 -11.567 10.587 --size 14 14 12 --out-dir 01_scar
+# 2) prepare the docking receptor (ADFR 2023 recipe by default)
+scardock receptor --scar 01_scar
+# 3) prepare the compound library against the warhead table
+scardock dbprep   --sdf all.sdf --out prepared_db
+# 4) dock only the ligands with the target warhead (here Tyr/Pyr → PYR)
+scardock dock     --scar 01_scar --receptor-pdbqt 01_scar/receptor.pdbqt \
+                  --prepared prepared_db --target-residue PYR \
+                  --engine vina --vina-bin /path/to/vina --out 03_dock
+# 5) conformation-level filter (score / density / distance), vendor IDs attached
+scardock conf     --pose-dir 03_dock --scar 01_scar --prepared prepared_db \
+                  --score-thr -8.0 --ad-thr 0.28 --dist-thr 4.0 --top-window 10 --out 04_conf
+# 6) export final combined SDF + metadata
+scardock sdfout   --sdf prepared_db/ligands.original.0.sdf --pose-dir 03_dock --out 05_final --combined
+scardock sdfmeta  --sdf 05_final/combined.sdf --out 05_final/meta_info.csv</code></pre>
+
+<p class="small">See the <a href="manual.html">Manual</a> for the full flag reference and the <a href="improvements.html">Improvements</a> page for how this release differs from the original 2023 protocol.</p>
+</main>
+<footer>SCARdock 2.0 · MIT license · <a href="acknowledgements.html">Citations &amp; acknowledgements</a></footer>
+</body>
+</html>

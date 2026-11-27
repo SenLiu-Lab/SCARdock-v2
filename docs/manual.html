@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Manual</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a href="index.html">Home</a>
+  <a href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a href="installation.html">Installation</a>
+  <a class="active" href="manual.html">Manual</a>
+  <a href="agent.html">Agent</a>
+  <a href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1</span>
+</header>
+<main>
+<h1>Manual</h1>
+<p class="sub">A production run is 8 steps. The same brief — including per-step
+<code>CHECK</code> commands, a failure→fix table and agent ground rules — ships in the package as
+<code>agents/PROTOCOL_AGENT.md</code>; this page is the quick reference.</p>
+
+<h2>Step 0 — Inputs you need</h2>
+<ul>
+<li>Protein: PDB id (e.g. <code>3DZ5</code>) or wild-type PDB + the <strong>covalent residue</strong>
+(chain + residue id + 3-letter name, e.g. A / 241 / CYS) and its <strong>bonding atom</strong>
+(auto-looked up from the warhead, or <code>--bonding-atom-xyz</code>).</li>
+<li>Library: a combined SDF (any supplier), SMILES/CSV, or a pre-made PDBQT set — three input modes.</li>
+<li>Per-case filter values (e.g. AdoMetDC: score ≤ −7.3, density 0.28, bonded distance ≤ 3.5 Å) —
+or a reference ligand for the anchored mode.</li>
+</ul>
+
+<h2>Step 1 — scarify (SCAR structure + box)</h2>
+<pre><code>scardock scarify --pdb-id 3DZ5 --scar-site 68 --resname PYR --chain A --chain B \
+   --action delete --bond-atom C --center -22.695 -11.567 10.587 --size 14 14 12 --out-dir 01_scar</code></pre>
+<code>CHECK:</code> <code>scar.json</code> has <code>ref_atom</code> (the covalent atom, xyz),
+<code>box.center/size</code>, action/residue recorded; <code>scar.pdb</code> exists (Cys edited out; no SG for to_gly).
+Flags: <code>--pdb-id</code>/<code>--wt-pdb</code>; <code>--chain</code> (repeatable for multi-chain);
+<code>--action auto|to_gly|delete</code>; <code>--center</code> (default = bonding atom); <code>--size</code>
+(default 20 20 20; Vina max 30); <code>--keep-het</code>; <code>--out-dir</code>.
+
+<h2>Step 2 — receptor (docking receptor PDBQT)</h2>
+<pre><code>scardock receptor --scar 01_scar            # -> 01_scar/receptor.pdbqt</code></pre>
+<code>CHECK:</code> receptor parses (meeko/vina), atom count sane, <strong>SCAR edit present</strong>
+(e.g. <code>grep GLY 01_scar/receptor.pdbqt</code> for the Cys case; no side-chain atoms).
+Backends: ADFRsuite <code>prepare_receptor</code> (default, 2023 recipe) or MGLTools
+(<code>--bin</code> / <code>SCARDOCK_ADFR_BIN</code> / <code>SCARDOCK_MGLTOOLS</code>).
+
+<h2>Step 3 — sites (pocket definition)</h2>
+<pre><code>scardock sites --protein 01_scar/scar.pdb --scar 01_scar --scar-site A_68 \
+   --out 02_sites</code></pre>
+<code>CHECK:</code> <code>02_sites/site_box.json</code> exists (center + size) and covers the
+covalent residue — the dock step then uses <code>--box-json 02_sites/site_box.json</code>.
+P2Rank needs Java 17–21 (the installer provisions a managed JRE). Skip this step
+only when the user supplies an explicit box (<code>--center/--size</code>).
+
+<h2>Step 4 — dbprep (library vs warhead table)</h2>
+<pre><code>scardock dbprep --sdf all.sdf --out prepared_db</code></pre>
+<code>CHECK:</code> <code>pdbqt/</code> non-empty; <code>manifest.json</code>, <code>vendor_ids.tsv</code>,
+<code>residues.tsv</code>, <code>bonding_atoms.tsv</code> present; each <code>RES.warheads.list</code> has the
+expected order of magnitude; the no-bonding-atom warning count is plausible.
+Flags: <code>--sdf</code>/<code>--sdf-dir</code>; <code>--out</code>; <code>--re-prepare</code> (force);
+<code>--id-keyword</code>; <code>--bonding-map</code>; MW filter 150–800.
+Large libraries: split the SDF into shards, run <code>dbprep</code> per shard in parallel,
+then merge (project scripts <code>shard_sdf.py</code>/<code>merge_dbprep.py</code>).
+
+<h2>Step 5 — dock (poses)</h2>
+<pre><code>scardock dock --scar 01_scar --receptor-pdbqt 01_scar/receptor.pdbqt \
+   --prepared prepared_db --target-residue CYS \
+   --engine vina --vina-bin /path/to/vina --threads 1 --ligand-parallel 2 \
+   --out 03_dock</code></pre>
+<code>CHECK:</code> <code>*_out.pdbqt</code> pose files exist for (a sample of) the expected ligand count;
+dock logs show no systematic failures (scan for <code>Parse error</code> / <code>FAIL</code>); spot-check one pose
+file (multiple <code>MODEL n</code> blocks + <code>REMARK VINA RESULT</code> scores).
+Engine &amp; scaling:
+<ul>
+<li><code>--engine vina</code> (default): CPU Vina 1.1.2; <code>--threads</code> = CPUs/ligand,
+<code>--ligand-parallel</code> = ligands concurrent per job; keep
+<code>jobs × parallel × cpus ≤ node cores</code> (shared nodes: ~70%).</li>
+<li><code>--engine pov</code>: PocketVina 0.3.0 GPU + P2Rank (Vina-family scoring).</li>
+<li><code>--engine gpu</code>: AutoDock-GPU v1.6 (AD4.2.6 FF) — needs grid maps
+(<code>--gridfld</code>/<code>SCARDOCK_GRIDFLD</code>) and its own calibrated thresholds.</li>
+<li>Resume-safe: re-running skips ligands that already have a pose file in that <code>--out</code>.</li>
+<li><code>--run-mode slurm</code> for cluster submission.</li>
+</ul>
+
+<h2>Step 6 — conf (two-stage rule filter)</h2>
+<pre><code>scardock conf --pose-dir 03_dock --scar 01_scar --prepared prepared_db \
+   --score-thr -8.0 --ad-thr 0.28 --dist-thr 4.0 --top-window 10 --max-out 50 --out 04_conf
+# or reference-anchored:
+scardock conf ... --ref REF_NAME --ref-margin 0</code></pre>
+<code>CHECK:</code> <code>ligand_verdicts.tsv</code> rows = ligands with poses; PASS count plausible for the case;
+negative control (if any) fails; <code>best_passing_score</code> ≤ <code>best_score</code> ordering sane.
+Outputs: <code>conformations.tsv</code> (per-pose), <code>ligand_verdicts.tsv</code>, <code>results.jsonl</code>.
+
+<h2>Step 7 — export (sdfout / sdfmeta)</h2>
+<pre><code>scardock sdfout  --sdf prepared_db/ligands.original.0.sdf --pose-dir 03_dock --out 05_final --combined
+scardock sdfmeta --sdf 05_final/combined.sdf --out 05_final/meta_info.csv
+# per-passing-ligand export (only rows with pass=1 in ligand_verdicts.tsv):
+scardock sdfout --sdf prepared_db/ligands.original.0.sdf --pose 03_dock/CLxxx_out.pdbqt \
+   --id CLxxx --out 05_final/</code></pre>
+<code>CHECK:</code> <code>combined.sdf</code> block count = PASS count; <code>meta_info.csv</code> columns
+(score, density, bonded distance, vendor, residue, bonding atom, stereo/E-Z) are self-describing.
+
+<h2>Step 8 — old-vs-new comparison (research step, not protocol)</h2>
+<p>For validation runs against a previous campaign (e.g. a 2023 reference list), bridge names via
+the supplier list (<code>vendor_ID_list.txt</code>) and compare the passed sets. Project reporter:
+<code>compare_final.py</code> (in the project scripts; intentionally <em>not</em> part of the package protocol).</p>
+
+<h2>Configuration quick reference</h2>
+<table>
+<tr><th>step</th><th>key parameters (defaults)</th></tr>
+<tr><td>scarify</td><td><code>--pdb-id</code>/<code>--wt-pdb</code>; <code>--chain</code>; <code>--scar-site</code>; <code>--resname</code>; <code>--bond-atom</code>; <code>--action auto</code>; <code>--center</code> (default = bonding atom); <code>--size</code> (20 20 20; max 30); <code>--keep-het</code>; <code>--out-dir</code></td></tr>
+<tr><td>receptor</td><td><code>--scar DIR</code>; <code>--out</code> (default <code>&lt;scar&gt;/receptor.pdbqt</code>); <code>--bin</code></td></tr>
+<tr><td>sites</td><td><code>--protein</code>; <code>--scar DIR</code>; <code>--scar-site CHAIN_SEQ</code>; <code>--top N</code> (default 5); <code>--pad</code> (2.0 Å); <code>--max-radius</code> (8 Å); <code>--out</code> (default <code>sites/</code>)</td></tr>
+<tr><td>dbprep</td><td><code>--sdf</code>/<code>--sdf-dir</code>; <code>--out</code>/<code>--db-prep-dir</code>; <code>--re-prepare</code>; <code>--id-keyword</code>; <code>--bonding-map</code>; MW 150–800</td></tr>
+<tr><td>dock</td><td><code>--scar</code>; <code>--engine vina|pov|gpu|api|cli</code>; <code>--receptor-pdbqt</code>; <code>--prepared DIR</code> + <code>--target-residue RES</code> (or <code>--sdf</code>/<code>--smiles</code>); <code>--exhaustiveness 30</code>; <code>--num-modes 20</code>; <code>--energy-range 3.0</code>; <code>--seed 42</code>; <code>--threads</code>; <code>--ligand-parallel</code>; <code>--vina-bin</code>; <code>--box-json</code> (from <code>sites</code>); <code>--out</code>; <code>--run-mode slurm</code></td></tr>
+<tr><td>conf</td><td><code>--pose-dir</code>; <code>--scar</code>; <code>--prepared DIR</code>; <code>--score-thr</code>; <code>--ad-thr</code>; <code>--dist-thr</code>; <code>--top-window 10</code>; <code>--ref NAME --ref-margin</code>; <code>--max-out 50</code></td></tr>
+<tr><td>sdfout</td><td><code>--pose-dir</code>; <code>--sdf prepared/ligands.original.N.sdf</code>; <code>--pose FILE</code> + <code>--id</code> (single); <code>--combined</code>; <code>--out</code></td></tr>
+<tr><td>sdfmeta</td><td><code>--sdf combined.sdf</code>; <code>--out meta_info.csv</code></td></tr>
+</table>
+
+<div class="note"><strong>Engine/scoring reminder.</strong> Vina-calibrated thresholds
+(−8.0 / 0.28 etc.) apply to <code>vina</code>, <code>pov</code>, <code>api</code>, <code>cli</code>;
+<code>gpu</code> (v1.6) needs its own bar. See <a href="improvements.html">Improvements</a>.</div>
+
+<p class="small">The complete agent brief (with the failure→fix table) is
+<code>src/scardock_gpu/agents/PROTOCOL_AGENT.md</code> in the package.</p>
+</main>
+<footer>SCARdock 2.0 · MIT license · <a href="acknowledgements.html">Citations &amp; acknowledgements</a></footer>
+</body>
+</html>

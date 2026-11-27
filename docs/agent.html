@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Running it with an AI agent (incl. Hermes)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a href="index.html">Home</a>
+  <a href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a href="installation.html">Installation</a>
+  <a href="manual.html">Manual</a>
+  <a class="active" href="agent.html">Agent</a>
+  <a href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1</span>
+</header>
+<main>
+<h1>Running SCARdock with an AI agent</h1>
+<p class="sub">Two things this page covers: (1) how to hand a SCARdock run to an AI
+agent (any of Hermes, Claude, GPT, Codex, OpenCode, …), and (2) how SCARdock
+fits a <strong>Hermes Agent</strong> setup as a first-class tool.</p>
+
+<div class="note"><strong>Why this works without prompt engineering.</strong>
+The whole production protocol is shipped <em>in the package</em> as
+<code>agents/PROTOCOL_AGENT.md</code> — a self-contained brief with the exact
+7 commands, a <code>CHECK</code> statement for every step, a failure→fix table
+and ground rules. An agent doesn't "know SCARdock"; it reads one file and
+follows it. That file is also what a lab handoff would look like, so the
+agent path and the human path are <em>the same protocol</em>.</div>
+
+<h2>(1) How to use an agent to run SCARdock</h2>
+
+<h3>What the agent gets</h3>
+<p><code>agents/PROTOCOL_AGENT.md</code> (in the package) defines:</p>
+<table>
+<tr><th>Part</th><th>Content</th></tr>
+<tr><td><strong>Ground rules</strong></td><td>1) Run each step, then CHECK its stated output — fix or continue, never assume success, never invent output. 2) Do not modify the package unless a step verifiably fails; any fix is re-tested on the same step. 3) Keep ALL files under the project directory the user names. 4) On shared machines: parallel jobs OK, respect the stated CPU budget. 5) Fail-twice-same-error → STOP and report verbatim — no infinite retries.</td></tr>
+<tr><td><strong>Inputs table</strong></td><td>PDB id / WT-PDB; covalent residue (res+chain+id); library (vendor SDF / SMILES-CSV / PDBQT); score &amp; ad thresholds; bonding-atom distance window; conformation window (old protocol: 10); CPU budget / engine preference. Optional: explicit box.</td></tr>
+<tr><td><strong>Steps 1–8</strong></td><td><code>scarify</code> → <code>receptor</code> → <code>sites</code> → <code>dbprep</code> → <code>dock</code> → <code>conf</code> → <code>sdfout/sdfmeta</code> → handoff summary — each with the exact command form <em>and</em> the CHECK to run before continuing (output files, counts, invariants such as "the covalent residue is edited in <code>scar.pdb</code> and still present in <code>wt_clean.pdb</code>").</td></tr>
+<tr><td><strong>Operational guidance</strong></td><td>large-library sharding (split SDF → parallel <code>dbprep</code> → merge), CPU sizing (<code>jobs × ligand-parallel × threads ≤ cores</code>), resume-safe re-runs, engine/box notes, and what is deliberately <em>excluded</em> (historical-result comparison is research, not production; the v1.6 GPU engine only when the user supplies grid maps).</td></tr>
+</table>
+
+<h3>A one-paragraph request that is enough</h3>
+<pre><code>Run a SCARdock production protocol on <PROJ_DIR> using
+<PKG>/src/scardock_gpu/agents/PROTOCOL_AGENT.md (read it first and follow it
+exactly, step 1 through 8, running each step's CHECK before continuing).
+
+Inputs: protein PDB 3DZ5; covalent residue PYR 68 (chains A+B); action delete, bond atom C;
+box center -22.695 -11.567 10.587 size 14 14 12.
+Library: ./MCE_all.sdf (vendor SDF).
+Filters: score &lt;= -8.0, density 0.28, bonding-atom distance &lt;= 4.0 A,
+top-10 window. Engine: CPU vina, 32 jobs x 2 ligands x 1 thread max on this
+88-core node. Stop and report if any step fails twice with the same error.</code></pre>
+<p class="small">The agent will then do exactly what a careful human would: download/scarify,
+CHECK <code>scar.json</code>, prep the receptor, CHECK it, dbprep (+CHECK lists), shard + dock
+(CHECK pose counts and logs for systemic failures), run the rule filter (CHECK the verdict
+file and a sample pose), export the SDF deliverables, and hand back the summary
+with the exact commands used.</p>
+
+<h3>First-task pattern: the built-in example</h3>
+<p>The release ships one complete worked example — <code>examples/adometdc/</code>
+(AdoMetDC, PYR-68 pyruvoyl; 11 covalent PYR-warhead controls + 4 non-covalent
+exclusions) — as <em>fully local inputs</em>: the shipped protein PDB
+(<code>3DZ5.pdb</code>, no RCSB), the combined SDF
+(<code>adometdc_control_ligands.sdf</code>) and the instructions
+(<code>README.md</code> / <code>run_example.sh</code> / <code>benchmark_record.md</code>)
+plus the GPU cross-validation recipe (<code>ADGPU_TEST.md</code>). The acceptance bar is
+unambiguous: <strong>11/11 ligands dock · 8/11 PASS</strong> (SMM, M8E, O8M are the
+accepted borderlines). That makes it the ideal "agent, validate this install" task:</p>
+<pre><code>Agent task: "Validate this SCARdock install by executing
+examples/adometdc/README.md (or run_example.sh) end to end, and report the
+final verdicts. Expect: 11/11 dock, 8/11 pass (SMM/M8E/O8M borderline).
+If you get anything else, stop and tell me which step diverged and why."</code></pre>
+
+<h2>(2) SCARdock as a Hermes Agent tool</h2>
+<p>Hermes Agent (nousresearch) is an AI agent that drives real tools — terminal,
+files, browser, subagents — on your machines. SCARdock integrates at two levels:</p>
+
+<h3>a) As a CLI the agent's terminal runs (works today, zero extra code)</h3>
+<p>Install SCARdock once on the host the agent works on (see the
+<a href="installation.html">Installation</a> page), make sure the agent's
+terminal has it on <code>PATH</code>, and point the agent at the protocol,
+e.g. in a task or a session message:</p>
+<pre><code>Read ~/src/scardock/src/scardock_gpu/agents/PROTOCOL_AGENT.md and execute a
+SCARdock run in ~/runs/ado_example with these inputs: PDB 3DZ5, site PYR 68 (chains A+B),
+library examples/adometdc/adometdc_control_ligands.sdf, filters -7.3/0.28/3.5, engine vina
+(8 parallel jobs, 1 thread each). Verify each step's CHECK before moving on.
+Keep everything under ~/runs/ado_example. Report the verdict counts and the
+exact commands when done.</code></pre>
+<p>Hermes then does the work through its own <code>terminal</code> and file
+tools, backgrounding the long steps (its <code>terminal background</code> +
+<code>process_manage</code>), polling the dock, and resuming after failures —
+which lines up with SCARdock's design: <code>dbprep</code> reuse, resume-safe
+<code>dock</code>, per-ligand <code>--ligand-timeout</code>.</p>
+
+<h3>b) As a Hermes skill (recommended: the agent loads the protocol automatically)</h3>
+<p>A Hermes <em>skill</em> is a markdown file the agent loads when a task
+matches. A minimal SCARdock skill is just a pointer to the package's brief,
+so the protocol text never has to be duplicated or drift:</p>
+<pre><code>---
+name: scardock
+description: Use when the user asks for a SCARdock run (covalent docking screen):
+  read the package's PROTOCOL_AGENT.md and execute it step-by-step with CHECKs.
+---
+# SCARdock (covalent screening)
+
+1. Locate the checkout (env SCARDOCK_HOME, default ~/src/scardock).
+2. Read `src/scardock_gpu/agents/PROTOCOL_AGENT.md`. It is the protocol:
+   ground rules first, then steps 1-8 (scarify, receptor, sites, dbprep, dock, conf,
+   sdfout/sdfmeta, handoff). Execute exactly; run each step's CHECK before
+   continuing; stop after 2 identical failures and report the log verbatim.
+3. Keep all outputs under the project directory the user names.
+4. Environment pins: --vina-bin / SCARDOCK_ADFR_BIN / SCARDOCK_MGLTOOLS /
+   SCARDOCK_GPU_BIN / SCARDOCK_GRIDFLD / SCARDOCK_POCKETVINA_HOME (see docs).
+5. First-run / install validation: `examples/adometdc/run_example.sh` —
+   acceptance bar 11/11 dock, 8/11 PASS (SMM/M8E/O8M borderline).
+6. Long docks: run in the background and poll; re-run to resume (already-
+   docked ligands are skipped). Never kill a user's in-flight run to start
+   another.</code></pre>
+<p>Once saved in the Hermes profile's <code>skills/</code> directory, every
+"screen this library against &lt;protein&gt;" request in that Hermes session
+loads this skill and the agent follows the same protocol as in (1) — with the
+added safety that Hermes' own guardrails (approval on destructive commands,
+session-scoped workspace) wrap the run.</p>
+
+<h3>Environment &amp; tooling the agent may need to know</h3>
+<table>
+<tr><th>Variable / flag</th><th>When</th></tr>
+<tr><td><code>--vina-bin</code> (dock) or <code>VINA_BIN</code></td><td>path to AutoDock Vina 1.1.2 (the CPU engine)</td></tr>
+<tr><td><code>SCARDOCK_ADFR_BIN</code> / <code>SCARDOCK_MGLTOOLS</code></td><td>pin the receptor-preparation backend (ADFRsuite <code>prepare_receptor</code> default; MGLTools fallback)</td></tr>
+<tr><td><code>SCARDOCK_GPU_BIN</code> / <code>--gpu-bin</code></td><td>pick the SCARdock-gpu v1.6 binary (multiple builds can coexist; the package falls back per ligand if one build rejects a ligand)</td></tr>
+<tr><td><code>SCARDOCK_GRIDFLD</code> / <code>--gridfld</code></td><td>ADFR grid maps for <code>--engine gpu</code> (box fixed at map-generation time)</td></tr>
+<tr><td><code>SCARDOCK_POCKETVINA_HOME</code></td><td>dir containing the PocketVina-GPU binary, when the pocketvina python package is not fully importable (the C++ engine only needs the binary dir)</td></tr>
+<tr><td><code>--ligand-timeout N</code></td><td>per-ligand wall-clock cap (all engines; 0 = off) — protects long runs from pathologically slow ligands</td></tr>
+<tr><td><code>--ligand-parallel M</code>, shards, Slurm mode</td><td>parallelism for big libraries (CPU sizing rule: <code>jobs × M × threads ≤ node cores</code>)</td></tr>
+</table>
+
+<div class="warn"><strong>Shared-machine etiquette (agent rule 4, concrete).</strong>
+SCARdock runs are long and parallel by design. The brief's CPU-budget rule and
+the "never kill an in-flight run" rule exist because an agent on a shared
+cluster can easily starve a 5-day dock. In production the lab pattern is:
+agent sets up and monitors; the user authorizes the core budget; the run
+continues under the agent's watch (background + poll), resume-safe at every
+step.</div>
+
+<div class="note"><strong>Citation.</strong> When the agent completes a run it
+should include the package citation (see <a href="acknowledgements.html">Acknowledgements</a>)
+and the exact commands it used — the handoff summary step in the brief asks for
+both, which keeps agent-performed runs reproducible on a human's machine.</div>
+</main>
+<footer>SCARdock 2.0 · MIT license · <a href="acknowledgements.html">Citations &amp; acknowledgements</a></footer>
+</body>
+</html>

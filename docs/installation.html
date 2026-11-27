@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCARdock 2.0 — Installation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <span class="brand">SCARdock</span>
+  <a href="index.html">Home</a>
+  <a href="overview.html">Overview</a>
+  <a href="improvements.html">Improvements</a>
+  <a class="active" href="installation.html">Installation</a>
+  <a href="manual.html">Manual</a>
+  <a href="agent.html">Agent</a>
+  <a href="acknowledgements.html">Acknowledgements</a>
+  <span class="ver">v2.0.1</span>
+</header>
+<main>
+<h1>Installation</h1>
+<p class="sub">The CPU Vina path is the validated default and needs nothing but the Vina binary.
+The full, section-numbered runbook (verified by a from-scratch install on 2026-11-09) is
+<code>INSTALL.md</code> in the package; this page is the quick path.</p>
+
+<h2>1. Requirements</h2>
+<table>
+<tr><th>Component</th><th>Needed for</th><th>Notes</th></tr>
+<tr><td>Python 3.9–3.12 (conda recommended)</td><td>package runtime</td><td><code>conda create -n scardock python=3.11</code></td></tr>
+<tr><td><strong>AutoDock Vina 1.2.x</strong> (default: <code>pip install vina</code> → 1.2.7 into the scardock venv; the SCARdock <code>vina</code> CLI is added by <code>install.sh</code>)</td><td><code>--engine vina</code> (default, validated)</td><td>pip 1.2.7 needs <strong>Boost</strong> on macOS (see below); fallback: official v1.2.7 / 1.1.2 prebuilt binaries (installer downloads); or pass <code>--vina-bin</code> / <code>--vina</code></td></tr>
+<tr><td>ADFRsuite (recommended) or MGLTools</td><td><code>scardock receptor</code>, SDF→PDBQT</td><td>ADFR = the tools of the validated 2023 pipeline; MGLTools is the built-in fallback</td></tr>
+<tr><td>Java 17 + P2Rank 2.5 (optional)</td><td><code>scardock sites</code> (pocket/box discovery)</td><td>ships with the PocketVina 0.3/0.4 distribution</td></tr>
+<tr><td>GPU + OpenCL ICD (optional)</td><td><code>--engine pov</code> / <code>api</code> / <code>cli</code> — <strong>PocketVina-GPU, the default GPU pipeline</strong></td><td>VRAM ≥ 24 GB (NVIDIA); 12-GB Volta cards are driver-blocked (see note below); CPU-only boxes keep <code>--engine vina</code></td></tr>
+<tr><td>AutoDock-GPU v1.6 + grid maps (optional)</td><td><code>--engine gpu</code> (SCARdock-gpu)</td><td>prebuilt for your card or source build; needs ADFR-generated grid maps</td></tr>
+<tr><td>Slurm (optional)</td><td><code>--run-mode slurm</code></td><td>cluster submission</td></tr>
+</table>
+<p class="small">Python dependencies (<code>rdkit</code>, <code>meeko</code>, <code>pandas</code>,
+<code>numpy</code>) are declared in <code>pyproject.toml</code> and installed with the package.
+Optional: the PocketVina distribution for the GPU engines.</p>
+
+<h2>2. Install</h2>
+<div class="note"><strong>One-command install (recommended).</strong> The package ships
+<code>install.sh</code> (verified from scratch on Linux; macOS Intel + Apple Silicon in validation):
+<pre><code>tar xzf scardock-v2.0*.tar.gz &amp;&amp; cd scardock-v2.0*
+./install.sh --check      # detector only: python / vina / ADFR / java, no installs
+./install.sh --yes        # full: venv + deps + engines into ~/scardock-tools
+# with pre-installed tools:
+./install.sh --vina /path/vina --adfr /path/prepare_receptor --python /path/python3</code></pre>
+Then <code>source ~/scardock-tools/scardock.env</code> (enables the venv + tool paths).
+<strong>All path flags accept relative and <code>~</code> paths</strong> (such as: <code>--adfr ../ADFR</code>,
+<code>--vina ./tools/vina</code>, <code>--java ~/jdk/bin/java</code>, <code>--python ~/envs/x/bin/python</code>) —
+<code>install.sh</code> normalizes them to absolute paths before use and before they are
+recorded in <code>scardock.env</code>.
+macOS notes (verified 2026-11-19 on macOS 27): the default engine is
+<code>pip install vina</code> (1.2.7) into the scardock venv — its engine links the
+<strong>system Boost</strong>, which Macs usually lack. <code>install.sh</code> detects Boost
+(brew boost, conda-forge <code>boost-cpp</code> envs, standard paths) and, when Boost is
+absent, <strong>still completes the install with the prebuilt Vina 1.1.2</strong>
+(the x86_64 <code>autodock_vina_1_1_2_mac_64bit</code> build, needs Rosetta 2:
+<code>brew install --cask rosetta</code>) and prints the upgrade remedy — the
+<strong>conda</strong> recipe first (verified on macOS 27, where prebuilt boost is
+absent): <code>conda create -n vina python=3.11 &amp;&amp; conda activate vina &amp;&amp;
+conda install -c conda-forge numpy boost-cpp swig &amp;&amp; pip install vina</code> — then
+<strong>re-run <code>install.sh</code></strong> and it detects Boost and uses Vina 1.2
+(<code>brew install boost</code> is a secondary alternative).
+Or pass <code>--vina &lt;dir&gt;/bin/vina</code>
+(e.g. the official v1.2.7 mac arm64 prebuilt);
+ADFRsuite-1.0 download page: <code>sannerlab.github.io/software/adfr/download.html</code>,
+pass <code>--adfr &lt;dir&gt;/bin/prepare_receptor</code>. Java for P2Rank: <strong>17–21 only</strong> — P2Rank 2.5.1 ships Groovy 4.0.28, which
+breaks under JDK ≥ 25 ("Unsupported class file major version"). <code>install.sh</code>
+prefers a Java 17–21 already on the box (or your valid <code>--java</code>), otherwise it
+provisions its own managed Temurin JDK 17 under <code>~/scardock-tools/jre</code> and pins
+<code>JAVA_HOME</code> to it in <code>scardock.env</code> — so your system/conda/brew Java version
+(25, 27…) can never break the sites stage. <code>run_example.sh</code> verifies the Java
+window before step 2 and auto-fetches the P2Rank model if it is missing.
+<code>uninstall.sh</code> removes the managed JRE with the rest (it never touches your own Java).
+PocketVina pins <code>pandas&lt;3</code>, so the core stack is installed with
+<code>pandas&gt;=1.5,&lt;3</code> and <code>scipy</code> up front (meeko 0.8.0 requires scipy without
+declaring it). Remove everything with <code>uninstall.sh</code> (ships in the package).</div>
+<pre><code># 1) environment
+conda create -n scardock python=3.11 -y
+conda activate scardock
+
+# 2) package
+pip install /path/to/scardock-v2.0.1.tar.gz        # or: pip install -e /path/to/scardock
+
+# 3) CPU docking engine — 2.0.1 default: pip install vina (1.2.7) into the venv
+#    + the SCARdock `vina` CLI (install.sh does both); or the 1.1.2 archive →
+#    bin/vina on PATH, or use --vina-bin per run
+
+# 4) sanity check
+scardock --version
+scardock scarify --help
+scardock receptor --help
+scardock dbprep    --help
+scardock dock      --help
+scardock conf      --help</code></pre>
+
+<h2>2.5 Versions (known-good reference)</h2>
+<p>Third-party tools keep releasing updates (e.g. PyPI <code>pocketvina</code> moved
+0.2.1 &#8594; 0.4.2 within a short time), and score-related changes can occur. SCARdock v2.0 was
+validated with a specific third-party version set &#8212; see
+<code>KNOWN_GOOD_VERSIONS.md</code> (package root) for the full verified matrix
+(Mac release-tested venv / CPU set / GPU set). To reproduce an
+environment that compares directly with those results, pin the validated set in
+one command:</p>
+<pre><code>pip install "scardock[lock]"</code></pre>
+<p class="warn"><strong>Local installs only.</strong> If the third-party versions already
+installed on a machine are old and you cannot upgrade them in place (permissions),
+install the newer versions in your home/working directory and point SCARdock at
+them (env vars in <code>docs/agent.html</code>) &#8212; never fight system permissions.
+Note the naming: the validated Vina binary is <strong>1.1.2</strong>; the
+<strong>PocketVina-GPU</strong> engine is the 0.3.0 OpenCL distribution, which is
+distinct from the PyPI <code>pocketvina</code> (CPU) package.</p>
+
+<h2>3. Verify with the built-in case (AdoMetDC)</h2>
+<p>The package ships the AdoMetDC (3DZ5) example — <code>examples/adometdc/</code>
+(<code>run_example.sh</code> + <code>benchmark_record.md</code>): fully local
+(ships <code>3DZ5.pdb</code>; no RCSB), PYR-68 pyruvoyl at the A/B interface
+(chains A+B), P2Rank pocket box (19×17×18 Å), Vina 1.1.2. v0.4.3 verified
+expectation: <span class="ok">11/11 ligands dock · 8/11 PASS</span> the 2023 rule
+(≤ −7.3 / 0.28 / 3.5 Å, top-10); SMM, M8E (density) and O8M (bond 3.53 Å) are the
+accepted borderlines. GPU cross-validation notes (PocketVina-GPU: identical verdicts;
+AD-GPU v1.6: test recipe + expected results) are in
+<code>examples/adometdc/ADGPU_TEST.md</code>. That single run exercises
+<code>scarify → receptor → sites → dock → conf → sdfout</code> end-to-end.</p>
+
+<div class="warn"><strong>12-GB Volta / GPU note.</strong> The PocketVina-GPU engines (0.3.0 and legacy
+<code>api</code>/<code>cli</code>) die with <code>CL_OUT_OF_HOST_MEMORY</code> on 12 GB Volta cards —
+the driver reserves ~13.7 GiB per OpenCL context. Not fixable by memlock or rebuilds:
+use <code>--engine vina</code> there, or a ≥ 24 GB card for GPU.</div>
+
+<div class="note"><strong>External commands &amp; env vars.</strong>
+<code>SCARDOCK_ADFR_BIN</code> (ADFR <code>prepare_receptor</code>),
+<code>SCARDOCK_MGLTOOLS</code>, <code>SCARDOCK_MK_PREPARE</code>, <code>SCARDOCK_ADFR_LIGAND_PREP</code>,
+<code>SCARDOCK_WARHEAD_ROOTS</code> — all optional; defaults are PATH + common locations.
+No machine-specific paths are required anywhere.</div>
+</main>
+<footer>SCARdock 2.0 · MIT license · full runbook: <code>INSTALL.md</code> in the package</footer>
+</body>
+</html>
