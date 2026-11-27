@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scardock"
+version = "2.0.1"
+description = "SCARdock: SCAR (steric-clashes alleviating receptor) covalent-target screening — CPU Vina engine (SCARdock) and SCARdock-gpu engine"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{name = "Sen Liu", email = "senliu.ctgu@gmail.com"}]
+keywords = ["covalent-inhibitors", "docking", "ADoMetDC", "SCAR", "screening"]
+dependencies = [
+    "rdkit>=2023.9",
+    "pandas>=1.5",
+    "numpy>=1.23",
+    "meeko>=0.4.0",
+    "scipy>=1.7",   # meeko 0.8.0 requires scipy but does not declare it
+    "gemmi>=0.5",   # meeko 0.8.0 requires gemmi but does not declare it (import meeko -> No module named gemmi)
+]
+
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+
+[project.optional-dependencies]
+# CUDA/OpenCL legacy GPU engine (PocketVina family) — only for `--engine api|cli`
+legacy-gpu = ["pocketvina>=0.2.1"]
+# CPU Vina 1.2.x engine — the official AutoDock Vina PyPI package (1.2.x).
+# The `vina` command itself ships with scardock (console script below); this
+# extra only pulls the engine it bridges. `pip install "scardock[vina]"`.
+vina = ["vina>=1.2"]
+# Convenience meta-requirement (meeko is now a core dependency)
+full = []
+# KNOWN-GOOD LOCK (2026-11-18, user instruction): the EXACT third-party set verified
+# with SCARdock v0.4.3 (Mac release-tested venv). Third-party packages keep updating
+# (e.g. PyPI pocketvina 0.2.1 -> 0.4.2 within days), which can shift scores - pin for
+# comparable results:  pip install "scardock[lock]"   (full matrix: KNOWN_GOOD_VERSIONS.md)
+lock = [
+    "rdkit==2026.9.2",
+    "meeko==0.8.0",
+    "gemmi==0.7.5",   # PyPI line is 0.x - never pin above 0.7
+    "scipy==1.18.1",
+    "pandas==2.3.3",
+    "numpy==2.5.5",
+    "pocketvina==0.4.2",
+]
+
+[project.scripts]
+scardock = "scardock_gpu.cli:main"
+# `vina` command = SCARdock's CLI bridge over the official `vina` PyPI engine
+# (1.2.x). install.sh installs the engine with `pip install vina`; the command
+# itself comes from this entry point (venv/bin/vina).
+vina = "scardock_gpu.vina_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+scardock_gpu = ["agents/*.md", "data/*", "data/*.csv"]
