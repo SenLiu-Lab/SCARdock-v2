@@ -27,12 +27,12 @@ Pipeline (per ligand block of the input multi-compound SDF):
          vendor_ids.tsv      name  keyword  vendor_id
          residues.tsv        name  residues(; separated)
          bonding_atoms.tsv   name  warhead  bond_atom_ids(;-sep)  residues  vendor_id
-         validation.tsv      per-ligand v0.4.3 GATE (3D? spread? bonds?) —
+         validation.tsv      per-ligand 2.0 GATE (3D? spread? bonds?) —
                              only PASSing ligands are in pdbqt/
          <Res>.warheads.list 2023-style name lists (Cys.warheads.list, ...)
          manifest.json       versions, parameters, counts, failure list
 
-v0.4.3 standard protocol: 2D SDF blocks -> RDKit ALWAYS regenerates 3D
+2.0 standard protocol: 2D SDF blocks -> RDKit ALWAYS regenerates 3D
 (all Hs, randomSeed=42; --skip-3d-gen to opt out) -> configurable minimize
 (--force-field default|mmff|uff|none) -> meeko PDBQT (non-polar Hs removed)
 -> VALIDATION GATE (3D-ness, spread, bond lengths).  Only PASSing PDBQTs
@@ -538,7 +538,7 @@ def run_dbprep(args) -> int:
         if args.max and len(records) >= args.max:
             break
 
-    # ---- write outputs (v0.4.3: with the pre-docking VALIDATION GATE) ----
+    # ---- write outputs (2.0: with the pre-docking VALIDATION GATE) ----
     n_ok = n_skip = n_nobond = n_failval = 0
     val_rows: List[Dict] = []
     validate_on = not getattr(args, "no_validate", False)
@@ -562,7 +562,7 @@ def run_dbprep(args) -> int:
                 r["bond_ids"] = sorted(bond_map[nm])
             if not r.get("bond_ids"):
                 n_nobond += 1
-            # ---- v0.4.3 validation gate: only PASSing PDBQTs proceed ----
+            # ---- 2.0 validation gate: only PASSing PDBQTs proceed ----
             vrow = validate_pdbqt(nm, r.get("pdbqt") or "") if validate_on \
                 else {"status": "PASS", "reasons": ["validation disabled "
                     "(--no-validate)"], "n_atoms": 0, "z_nonzero": 0,
@@ -641,7 +641,7 @@ def run_dbprep(args) -> int:
     print(f"[dbprep] prepared database -> {out}")
     print(f"[dbprep]   pdbqt/  ({n_ok} ligands)")
     print("[dbprep]   vendor_ids.tsv  residues.tsv  bonding_atoms.tsv  manifest.json")
-    print("[dbprep]   validation.tsv (v0.4.3 gate: only PASS ligands are in pdbqt/)")
+    print("[dbprep]   validation.tsv (2.0 gate: only PASS ligands are in pdbqt/)")
     if n_nobond:
         print(f"[dbprep] WARN: {n_nobond} ligands have NO bonding atom "
               "(warhead not resolved) — they will fall back to min-over-all "

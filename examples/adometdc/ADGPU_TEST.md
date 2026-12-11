@@ -1,6 +1,6 @@
 # AD-GPU (AutoDock-GPU v1.6) test recipe — AdoMetDC example
 
-**Status:** verified on a shared GPU cluster (RTX 5090 D), 2026-11-17 (SCARdock v0.4.3-rc).
+**Status:** verified on a shared GPU cluster (RTX 5090 D), 2026-11-17 (SCARdock 2.0).
 **Engine position:** SCARdock's **default GPU pipeline is PocketVina-GPU** (same
 Vina scale as CPU Vina 1.1.1/1.1.2 — use the standard filter rules). AutoDock-GPU
 v1.6 (AD4-2009 FF, **different, uncalibrated scale**) is an optional cross-validation

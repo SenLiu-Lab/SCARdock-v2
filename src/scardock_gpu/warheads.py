@@ -1,17 +1,15 @@
 """Warhead table (v5) + bonding-atom resolver.
 
-The warhead table (01_warheads_table_with_bonding_atom.v5.csv, 54 warheads after
-the 53-54 PYR completion) carries, per warhead number:
+The warhead table (v5, 54 warheads) carries, per warhead number:
     name, primary target residue, SMARTS pattern, bonding-atom position
 (1-based atom number inside the SMARTS expression).
 
-IMPORTANT — two SMARTS flavours existed in the 2023 workflow:
+IMPORTANT — two SMARTS flavours existed in the legacy (2023) workflow:
   * the *table* SMARTS ("SMARTS for Obabel Match"), used for display;
-  * the *optimized* SMARTS of the 2023 matching script
-    (01_run_filter_dataset_by_warheads.sh -> @warheadlist_v5), which the
-    user deliberately widened to capture as many warheads as possible.
-We ship the OPTIMIZED patterns (compatible with the 2023 assignments) and
-the matching script's bonding-atom positions (@atomlist_v5); note that e.g.
+  * the *optimized* SMARTS of the legacy matching script, which the
+    author deliberately widened to capture as many warheads as possible.
+We ship the OPTIMIZED patterns (compatible with the legacy assignments) and
+the matching script's bonding-atom positions; note that e.g.
 v5.42 keeps the SAME chemical bonding atom in both, only the position within
 the expression differs (table @9 vs optimized @1).
 
@@ -23,14 +21,14 @@ Resolver semantics
          MolFromSmiles numbering == SMILES string order).
       Multiple matches (same warhead occurring twice, or the user passing
       several warhead numbers) give several indices — the "match 1 / match 2"
-      case of the 2023 ``.id`` files.
+      case of the legacy assignments.
 
   For LOCAL datasets whose warhead is NOT in this table, the user supplies
   the bonding atom directly: a 1-based canonical-SMILES index (or a SMILES
   position marker).  ``bond_atom_from_smiles_pos`` converts a user-supplied
   1-based position in the molecule's own SMILES into the canonical index.
 
-Residue assignment per warhead (2023 script 01 lists):
+Residue assignment per warhead:
     CYS: 1..25, HIS: 16, 20, 31, 32, MET: 9  (plus each warhead's primary
     residue from the table; union is exposed as ``residues``).
 """
@@ -53,9 +51,9 @@ def _wh(num: int, name: str, res: Tuple[str, ...], smarts: str, key: int) -> Dic
             "residues": res}
 
 
-# Optimized matching patterns (2023 @warheadlist_v5 order, 1 = v5.1) +
-# bonding-atom position within the pattern (2023 @atomlist_v5), names and
-# primary residue from the v5 table; Cys/His/Met set from 2023 script 01.
+# Optimized matching patterns (legacy v5 order, 1 = v5.1) +
+# bonding-atom position within the pattern, names and
+# primary residue from the v5 table; Cys/His/Met set from the legacy table.
 # 2.0.1: the v5 warhead table ships ENCODED (zlib + base64). Decoding yields
 # exactly the 54 entries of 2.0.0 (same numbers, names, residues, optimized
 # SMARTS, bonding-atom key positions), so automatic warhead matching and
@@ -139,7 +137,7 @@ def match_bond_atom_indices(smiles: str, num: int) -> Optional[List[int]]:
 
     The indices are 1-based in the CANONICAL-SMILES ordering (the order
     RDKit assigns to ``Chem.MolFromSmiles(smiles)``, i.e. SMILES string
-    order).  Multiple occurrences -> multiple indices (2023 "match N").
+    order).  Multiple occurrences -> multiple indices (legacy "match N").
     Returns None if the SMILES parses but the warhead is NOT found in it
     (and raises for invalid SMILES).
     """
@@ -177,7 +175,7 @@ def select_for_residue(res: str, numbers: List[int]) -> List[int]:
 def load_table_csv(path: str) -> int:
     """(Re)build WARHEADS from a v5-style CSV if the user's table changed.
 
-    Expected columns (2023 01_warheads_table_with_bonding_atom.v5.csv):
+    Expected columns (v5-style table CSV):
     Reversible, Name, Leaving Group, Residue, Leaving Group,
     V5_warhead_num, SMARTS for Obabel Match, Bonding atom in SMARTS.
     NOTE: this uses the TABLE expressions (not the optimized ones) — a

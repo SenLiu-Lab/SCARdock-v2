@@ -161,7 +161,7 @@ an internal control that auto-calibrates the axis (also absorbs CPU↔GPU / run-
 <h2>Validation (what this release reproduces)</h2>
 <table>
 <tr><th>Case</th><th>Result</th></tr>
-<tr><td><strong>AdoMetDC</strong> (3DZ5, PYR-68 pyruvoyl at the A/B interface, chains A+B; 11 covalent PYR-warhead controls + 4 non-covalent exclusions), CPU Vina 1.1.2 — v0.4.3 benchmark</td>
+<tr><td><strong>AdoMetDC</strong> (3DZ5, PYR-68 pyruvoyl at the A/B interface, chains A+B; 11 covalent PYR-warhead controls + 4 non-covalent exclusions), CPU Vina 1.1.2 — 2.0 benchmark</td>
 <td><span class="ok">11/11 dock · 8/11 PASS</span> the 2023 three-criterion rule (≤ −7.3 / density ≤ −0.28 / bond ≤ 3.5 Å, top-10); the 3 misses are the same borderlines on GPU (SMM/M8E density, O8M bond 3.53 vs 3.5) — accepted baseline. <strong>PocketVina-GPU (RTX 5090): identical 11/11 verdicts</strong>, scores ±0.3, 15 ligands in 37 s. <code>gpu</code> v1.6 (cross-check, relaxed ≤ −6.5 rule): 12/12 pass (−9.05…−17.61); controls rank nsc354961 &gt; M2T ≈ N8M &gt; MGBG — same order as PocketVina. Full recipes: <code>examples/adometdc/</code> (incl. <code>ADGPU_TEST.md</code>).</td></tr>
 </table>
 

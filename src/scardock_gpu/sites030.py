@@ -48,7 +48,7 @@ DEFAULT_PAD = 2.0    # Ang padding around the residue C-alpha cloud
 
 
 def warn_box_size_30(size, tag: str = "box") -> None:
-    """v0.4.3 (Vina manual): loud 30x30x30 Angstrom guidance check.
+    """2.0 (Vina manual): loud 30x30x30 Angstrom guidance check.
 
     Per the Vina manual, search spaces BIGGER than 30x30x30 should be
     avoided UNLESS --exhaustiveness is increased.  Called in both `sites`
@@ -374,7 +374,7 @@ def pocket_to_box(pocket: Pocket, structure: str,
     lo = [v - pad for v in lo]
     hi = [v + pad for v in hi]
     # clamp sizes; keep the center of the padded cloud
-    # v0.4.3 (user item 2): CEILING-ROUND the box SIZES to integral Angstrom
+    # 2.0 (user item 2): CEILING-ROUND the box SIZES to integral Angstrom
     # (e.g. 18.408 A extent -> 19 A) so the Vina grid is a whole-number size;
     # the CENTER (mid) is left unrounded.  Applies to both the pocket-derived
     # extent and the scar-site expansion union (both flow through `hi/lo`).
@@ -499,7 +499,7 @@ def run_sites(protein: str, out_dir: str,
     center, size = pocket_to_box(chosen, protein, pad=pad,
                                  max_radius=max_radius, ref_point=ref_point,
                                  force_residues=force)
-    # v0.4.3: Vina 30x30x30 guidance (any dim > 30 -> loud warning; == 30 -> advisory)
+    # 2.0: Vina 30x30x30 guidance (any dim > 30 -> loud warning; == 30 -> advisory)
     warn_box_size_30(size, tag="sites")
     records = [
         {

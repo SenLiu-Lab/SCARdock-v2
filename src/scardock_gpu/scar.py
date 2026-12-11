@@ -219,7 +219,7 @@ def build_scar(site: ScarSite) -> dict:
     already_absent = not sel
     term = (not already_absent) and is_terminal(atoms, site.residue)
 
-    # ---- v0.4.3 (item 6): GRACEFUL, IDEMPOTENT DELETE --------------------
+    # ---- 2.0 (item 6): GRACEFUL, IDEMPOTENT DELETE --------------------
     # The covalent residue is ALREADY ABSENT from the input PDB (already
     # SCAR-ed / processed by a previous run) and the effective action is
     # 'delete': there is nothing to delete -> pass the structure through

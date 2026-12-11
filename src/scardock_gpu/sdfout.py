@@ -541,7 +541,7 @@ def export_ligand_sdf(pose_path, block, rep, pose,
         # ReadMOLFile fails with "ReadMOLFile-Error: bad bond order",
         # RDKit flags "bond with order 0".  Normalising to 4 fields
         # (order parsed from the vendor line, stereo preserved if valid)
-        # is the fix (v0.4.3).
+        # is the fix (2.0).
         rem = ln[m.end():].split()
         order = rem[0] if len(rem) >= 1 and rem[0] in ("1", "2", "3", "4") else "1"
         stereo = rem[1] if len(rem) >= 2 and rem[1] in ("0", "1", "2", "3") else "0"
@@ -656,7 +656,7 @@ def export_from_pdbqt(pose_path, base, pose, max_confs=0, extra_keywords=None):
 
 
 def export_from_pdbqt_meeko(pose_path, base, max_confs=0, extra_keywords=None):
-    """v0.4.3 PRIMARY pdbqt->SDF converter — the meeko code path:
+    """2.0 PRIMARY pdbqt->SDF converter — the meeko code path:
 
         PDBQTMolecule(pdbqt_text, name=base, is_dlg=False, skip_typing=True)
         -> RDKitMolCreate.write_sd_string(mol, only_cluster_leads=False,
@@ -819,7 +819,7 @@ def _rdkit_block_problems(block: str) -> tuple:
     Python logging), so we capture at the file-descriptor level:
     swap fd 2 onto a temp file for the duration of the parse.
 
-    v0.4.3 teardown fix: capture with `tempfile.mkstemp` (a raw file
+    2.0 teardown fix: capture with `tempfile.mkstemp` (a raw file
     descriptor) and close every fd EXPLICITLY.  The previous build used
     `tempfile.NamedTemporaryFile` whose internal `_TemporaryFileCloser.__del__`
     re-closes an already-closed fd at GC / interpreter shutdown, emitting the
@@ -876,7 +876,7 @@ def _rdkit_block_problems(block: str) -> tuple:
 
 
 def validate_sdf_text(text: str) -> List[str]:
-    """STRICT validation of an SDF payload (v0.4.3 — pdbqt->SDF gate).
+    """STRICT validation of an SDF payload (2.0 — pdbqt->SDF gate).
 
     Static MDL checks per block:
       * counting line present and parseable; atom / bond line counts
@@ -1114,7 +1114,7 @@ def _clean_meta(block_raw: str) -> dict:
 
 def _origin_meta_for(base: str, sdf_blocks, reps, pose) -> dict:
     """Return the ORIGINAL input-SDF keyword values for the block that
-    generated this ligand's docked pose (v0.4.3: meta_info.csv is built from
+    generated this ligand's docked pose (2.0: meta_info.csv is built from
     the user's ORIGINAL SDF — the meeko pdbqt->SDF export carries the docked
     geometry but NOT the vendor keywords). Mapping order:
     (1) structural identity (identify_pose), (2) block-name match,
@@ -1176,7 +1176,7 @@ def run_sdfout(args) -> int:
         print("error: no pose files matched --name-substr")
         return 2
 
-    # ---- v0.4.3 FINAL DIR = PASSING LIGANDS (pass==1) + the final reports ----
+    # ---- 2.0 FINAL DIR = PASSING LIGANDS (pass==1) + the final reports ----
     # If a conf ligand_verdicts.tsv is available (explicit --verdicts, or
     # auto-detected next to the pose dir / --out), export ONLY the pass==1
     # ligands. Reports written into the final out dir: a FILTERED
@@ -1268,7 +1268,7 @@ def run_sdfout(args) -> int:
             print(f"  [skip] {base}: PDBQT has no REMARK SMILES")
             continue
 
-        # keyword to attach (mirrors the pre-v0.4.3 per-mode behaviour)
+        # keyword to attach (mirrors the pre-2.0 per-mode behaviour)
         if sdf_path:
             extra_kw = [("vendor ID", id_map[base])] if (id_map and base in id_map) else None
         else:
@@ -1278,7 +1278,7 @@ def run_sdfout(args) -> int:
             elif id_map and base in id_map:
                 extra_kw.append(("vendor ID", id_map[base]))
 
-        # ---- v0.4.3: meeko is the PRIMARY pdbqt->SDF converter (all modes)
+        # ---- 2.0: meeko is the PRIMARY pdbqt->SDF converter (all modes)
         # RDKit-canonical V2000 records (standard 4-field bond lines, zero
         # parser warnings, polar Hs kept) — strictly safer for downstream
         # readers than the mapping emitter.  On ANY failure fall back to the
@@ -1349,7 +1349,7 @@ def run_sdfout(args) -> int:
             print(f"  [fall] {base}: meeko failed ({meeko_err}) -> {chosen_by}")
 
         ver = _verify_export(text_out, pose, n_atoms_expected, atom_order=order_check)
-        # v0.4.3 STRICT pdbqt->SDF validation gate (strict readers such as
+        # 2.0 STRICT pdbqt->SDF validation gate (strict readers such as
         # PyMOL ReadMOLFile reject non-canonical SDF — 'bad bond order'):
         # every block must be MDL-clean and RDKit-parse with zero warnings.
         sdev = validate_sdf_text(text_out)
@@ -1360,7 +1360,7 @@ def run_sdfout(args) -> int:
             fh.write(text_out)
         n_exported += 1
         combined_parts.append(text_out)
-        # v0.4.3: one meta row per ligand, sourced from the ORIGINAL input SDF
+        # 2.0: one meta row per ligand, sourced from the ORIGINAL input SDF
         # (so meta_info.csv maps each output SDF back to its vendor keywords);
         # in id mode use the supplied ID.
         if sdf_path:
@@ -1417,7 +1417,7 @@ def run_sdfout(args) -> int:
         for r in id_rows:
             fh.write("\t".join(str(r.get(c, "")) for c in cols) + "\n")
 
-    # ---- v0.4.3 meta_info.csv: ONE ROW PER LIGAND, vendor keyword(s) from
+    # ---- 2.0 meta_info.csv: ONE ROW PER LIGAND, vendor keyword(s) from
     #      the ORIGINAL input SDF (so the user maps each output ligand back
     #      to its vendor / supplier ID). The per-conformer score/density/
     #      distance/qualifying columns are REMOVED — that data already lives
@@ -1455,7 +1455,7 @@ def run_sdfout(args) -> int:
     except Exception as e:
         print(f"[sdfout] WARN: meta table not written: {e}", file=sys.stderr)
 
-    # ---- v0.4.3: write the FINAL-LIGAND reports into the final out dir ------
+    # ---- 2.0: write the FINAL-LIGAND reports into the final out dir ------
     # ligand_verdicts.tsv is written FILTERED to the final (pass==1) ligands
     # only (the '#' rule-comment line(s) + header + pass==1 data rows); the
     # FULL table stays in the conf out dir (04_conf) UNCHANGED.

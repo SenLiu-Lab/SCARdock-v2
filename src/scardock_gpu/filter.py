@@ -22,7 +22,7 @@ class FilterRules:
     kd_limit: float = -8.0            # stage 1: best model score (pre-requirement)
     ad_limit: float = -0.28           # affinity density (score / heavy atoms), BOTH stages
     conf_score_thr: float = -8.5      # stage 2: per-CONFORMATION score (stricter)
-    dist_thr: float = 3.5             # stage 2: bonding-atom distance (GEOMETRIC, engine-independent); default 3.5 in v0.4.3
+    dist_thr: float = 3.5             # stage 2: bonding-atom distance (GEOMETRIC, engine-independent); default 3.5 in 2.0
     top_N: int = 10                   # top poses inspected in stage 2
     final_topn: int = 20             # cap on number of final outputs (ligands)
     score_ref_name: str = None        # reference ligand name (cutoff source)
