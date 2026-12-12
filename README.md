@@ -2,6 +2,8 @@
 
 **Author:** Sen Liu (senliu.ctgu@gmail.com)
 
+**Paper:** Yuanbao Ai, Xuemei Huang, Haixiao Li, Zhiying Wang, Sen Liu*. "AI-agent-assisted discovery of first-in-class covalent inhibitors of Menin-MLL interaction with GPU-accelerated SCARdock." (2026; submitted)
+
 **SCAR** covalent-target screening as a single Python CLI — the SCARdock 2.0
 successor to the published 2023 SCARdock protocol: non-covalent docking of
 warhead-bearing compounds against a SCAR-edited receptor
@@ -110,7 +112,7 @@ heavy-atom order, residue, vendor id), per-residue `RES.warheads.list`
 (auto-detected across the warhead table), archived original SDF,
 `manifest.json`.
 
-**Standard dataset-preparation protocol (v0.4.3):** vendor SDF blocks are
+**Standard dataset-preparation protocol (2.0):** vendor SDF blocks are
 **2D**; dbprep (1) parses each block, (2) **always** regenerates 3D
 coordinates with RDKit — all hydrogens added, `randomSeed=42`
 (`--skip-3d-gen` opts out) — (3) minimizes with a configurable force field
@@ -118,7 +120,7 @@ coordinates with RDKit — all hydrogens added, `randomSeed=42`
 FF for general use; `mmff` verified best on the AdoMetDC control set) —
 (4) converts to PDBQT via meeko (non-polar Hs removed, bond order/type
 boundaries) — and (5) **validates every generated PDBQT before it may
-proceed to docking (the v0.4.3 gate):** 3D-ness (not all z == 0), linear
+proceed to docking (the 2.0 gate):** 3D-ness (not all z == 0), linear
 spread > 1 Å, heavy-heavy bond lengths 0.25–2.0 Å. Only PASSing ligands
 are written to `pdbqt/`; results are in `validation.tsv` (+ `manifest
 .json`). `--no-validate` disables the gate; `--keep-invalid` writes FAILing
@@ -137,7 +139,7 @@ PDBQTs for diagnostics. This is what keeps big libraries clean (a single
 
 **dock** — non-covalent Vina (or SCARdock-gpu) docking of the
 `--target-residue` subset from the prepared DB (or `--sdf` / `--smiles`
-inputs); `--exclude NAME,NAME` (v0.4.3) drops specific ligands from the
+inputs); `--exclude NAME,NAME` (2.0) drops specific ligands from the
 set (e.g. the non-covalent entries of a covalent test). Box from `scar.json` (override with `--box-size-override` /
 `--box-center-override`). Without `--out`, results land in
 `<PDB-ID>_<YYYYmmdd_HHMMSS>/` in the current directory — dock/conf results
@@ -159,7 +161,7 @@ the pose set is the internal control that re-calibrates the score axis
 
 **sdfout** — final docked poses written back to SDF keyed by vendor ID (unique
 ids, no spaces), preserving `_out` so final poses never mix with pre-dock
-ligands. Two v0.4.3 behaviours:
+ligands. Two 2.0 behaviours:
   - **FINAL DIR = PASSING LIGANDS ONLY** — if a `ligand_verdicts.tsv` is found
     (or `--verdicts` given), only `pass==1` ligands are exported (a 0-pass run
     is a valid result, exit 0). The final reports `ligand_verdicts.tsv`
@@ -233,11 +235,6 @@ driver branch / rebuilds — use `--engine vina` or a >=24 GB card.
   3DZ5_M8M −8.5 / 1.384 Å — matches 2023 (−9.4/2.018 Å, −8.5/1.389 Å);
   best-score compare 11/14 exact (Δ0.0), rest Δ≤0.6 kcal/mol (normal Vina
   variance; actives unaffected).
-- **MCE L0094V protocol check**: 797/797 sampled compounds pass
-  dbprep→docking flow with correct vendor-ID/PDBQT identity.
-- **Bonding-atom resolver vs 2023 oracle**: 381/401 exact, **100% element
-  correct** (rank-level differences are frame conventions: allH-SDF frame
-  vs PDBQT heavy frame — not chemistry).
 
 ## Configuration quick reference
 
@@ -250,29 +247,3 @@ driver branch / rebuilds — use `--engine vina` or a >=24 GB card.
 | dock | `--scar`; `--engine vina\|gpu\|api\|cli`; `--receptor-pdbqt`; `--prepared DIR` + `--target-residue RES` (or `--sdf`/`--smiles`); `--exhaustiveness 30`; `--num-modes 20`; `--energy-range 3.0`; `--seed 42`; `--threads`; `--box-json` (from `sites`); `--out` (default `<PDB-ID>_<time>/`); `--run-mode slurm` |
 | conf | `--pose-dir`; `--scar`; `--prepared DIR`; `--score-thr`; `--ad-thr`; `--dist-thr`; `--top-window 10`; `--ref NAME --ref-margin`; `--max-out` |
 | sdfout | `--pose-dir`; `--sdf prepared/ligands.original.N.sdf`; `--out` |
-
-## Notes and caveats
-
-- Warhead table v5 + per-warhead bonding atoms embedded
-  (`bonding.py`, `warheads.py` — table encoded in-package since 2.0.1); the 2023
-  special case (warhead 9 reports both key atoms) is kept. Multiple
-  warheads per ligand and the same warhead with different bonding atoms
-  per residue are supported.
-- Atom IDs are stable through docking (coordinates update, IDs do not) —
-  bonding-atom IDs are defined relative to the exact PDBQT that gets
-  docked.
-- `library` subcommand (warhead-CSV library views) still available for
-  the 2023 "processed warhead library" workflow (`--warheads [CSV]
-  --target-residue RES`, `--pdbqt-dir`, `--warhead-list/nums`).
-- `--engine api` uses PocketVina's resumable atlas layout; `--engine cli`
-  drives the PocketVina-GPU binary.
-- Vina CPU flag auto-detection: 1.1.x takes `--cpu N`, 1.2.x `--threads N`
-  — `dock.py` probes the binary, `--threads` is safe on both.
-
-## Development
-
-- Record files (not shipped to users): `PROGRESS.md`, `TO-DOS.md`,
-  `PROMPTS_FROM_USER.md`.
-- Backups of each working version tarred under `backup/`.
-- Layout: `src/scardock_gpu/*.py` (one module per step) +
-  `agents/PROTOCOL_AGENT.md` (AI-agent production brief).

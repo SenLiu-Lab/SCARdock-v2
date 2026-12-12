@@ -377,7 +377,7 @@ def run_confcheck(args) -> int:
     out_dir = os.path.abspath(args.out)
     os.makedirs(out_dir, exist_ok=True)
     # full per-conformation table (all ligands, manual-check format)
-    # v0.4.3: written GZIP-COMPRESSED as `conformations.tsv.gz` (no plain
+    # 2.0: written GZIP-COMPRESSED as `conformations.tsv.gz` (no plain
     # `.tsv`) - the table can be huge for big-library screening. `gunzip -c
     # conformations.tsv.gz` yields the SAME 10-column TSV. A stale plain
     # `conformations.tsv` left in the out dir by a pre-gz run is removed so

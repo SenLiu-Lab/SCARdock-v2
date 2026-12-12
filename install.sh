@@ -281,7 +281,7 @@ vina_ok() {
   ver="$(vina_ver "$v" 2>/dev/null || true)"
   src="$(vina_source_of "$v")"
   case "$ver" in
-    *1.1.2*) note="1.1.2 scale (frozen v0.4.3 benchmark scale)" ;;
+    *1.1.2*) note="1.1.2 scale (frozen 2.0 benchmark scale)" ;;
     *1.2.*)  note="1.2.x scale (SCARdock 2.0.x engine; AdoMetDC verified 10/11)" ;;
     *)       note="version string not recognized" ;;
   esac

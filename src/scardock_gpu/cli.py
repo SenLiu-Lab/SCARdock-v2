@@ -251,7 +251,7 @@ def cmd_dock(args):
         print("[dock] box from %s (pocket=%s rank=%s): center=%s size=%s"
               % (args.box_json, site.get("pocket"), site.get("rank"),
                  args.box_center_override, args.box_size_override))
-    # v0.4.3: Vina 30x30x30 guidance — as soon as the final box size is known,
+    # 2.0: Vina 30x30x30 guidance — as soon as the final box size is known,
     # warn (stdout+stderr) if ANY dimension > 30 A (== 30 A -> milder advisory).
     # Resolution order: --box-size-override / --box-json (folded into override
     # above) > scar.json box.
@@ -557,7 +557,7 @@ def build_parser():
     k.add_argument("--exhaustiveness", type=int, default=30,
                    help="[vina] Vina exhaustiveness (2023 protocol: 30)")
     k.add_argument("--exclude", default=None, metavar="NAMES",
-                   help="v0.4.3: ligand names to EXCLUDE from the dock set "
+                   help="2.0: ligand names to EXCLUDE from the dock set "
                         "(comma or space separated). e.g. the AdoMetDC "
                         "covalent test excludes its non-covalent entries: "
                         "3H0V_M2T,3H0W_N8M,1I7C_MGBG,nsc354961")
@@ -596,7 +596,7 @@ def build_parser():
     a.add_argument("--ad-limit", type=float, default=-0.28)
     a.add_argument("--score-thr", type=float, default=-8.5)
     a.add_argument("--dist-thr", type=float, default=3.5,
-                   help="max bonding-atom distance (A); default 3.5 in v0.4.3 (2023 was 3.0)")
+                   help="max bonding-atom distance (A); default 3.5 in 2.0 (2023 was 3.0)")
     a.add_argument("--top-n", type=int, default=10,
                    help="top poses inspected per ligand in stage 2")
     a.add_argument("--ref", default=None, metavar="NAME_OR_FILE",
@@ -666,7 +666,7 @@ def build_parser():
                         "MGBG from the true controls.")
     c.add_argument("--dist-thr", type=float, default=3.5,
                    help="max bonding-atom distance (A) for a conformation to count "
-                        "(engine-independent geometry; default 3.5 in v0.4.3, raised "
+                        "(engine-independent geometry; default 3.5 in 2.0, raised "
                         "from the 2023 3.0 — the 3DZ7_O8M conformer 7 sits ~3.5 A "
                         "from the PYR-C bond atom and is a good binder)")
     c.add_argument("--top-window", type=int, default=10,
@@ -765,7 +765,7 @@ def build_parser():
                          "default force field (general use); mmff (verified better "
                          "on the AdoMetDC control set); uff; none = embed only")
     dp.add_argument("--no-validate", action="store_true",
-                    help="SKIPS the v0.4.3 pre-docking validation gate (NOT "
+                    help="SKIPS the 2.0 pre-docking validation gate (NOT "
                          "recommended): 2D-flat / collapsed / bad-bond PDBQTs "
                          "would then be written to the prepared DB")
     dp.add_argument("--keep-invalid", action="store_true",
@@ -809,7 +809,7 @@ def build_parser():
                              "multi-conformer SDF block. `SCARdock output name` "
                              "keys the block to the PDBQT file. Modes: --sdf OR "
                              "--id-map/--id (SMILES/CSV libraries or pre-made PDBQT; "
-                             "the ID is written as a keyword). v0.4.3: the FINAL DIR "
+                             "the ID is written as a keyword). 2.0: the FINAL DIR "
                              "holds ONLY the pass==1 ligands (from the conf verdicts, "
                              "--verdicts / auto-detected) plus the final reports "
                              "(ligand_verdicts.tsv -- FILTERED to the final/pass==1 "
@@ -847,7 +847,7 @@ def build_parser():
                     help="also write combined.sdf: all exported ligands in ONE file "
                          "(ready for vendor enquiry/purchasing)")
     so.add_argument("--verdicts", default=None, metavar="TSV",
-                    help="v0.4.3 FINAL DIR = PASSING LIGANDS ONLY: path to the conf "
+                    help="2.0 FINAL DIR = PASSING LIGANDS ONLY: path to the conf "
                          "ligand_verdicts.tsv (e.g. 04_conf/ligand_verdicts.tsv). When "
                          "given, ONLY ligands with pass==1 are exported, and a "
                          "FILTERED ligand_verdicts.tsv (final ligand rows only -- "
@@ -858,12 +858,12 @@ def build_parser():
                          "Auto-detected as a sibling 04_conf/ligand_verdicts.tsv "
                          "when omitted and found; pass --no-verdicts to disable.")
     so.add_argument("--no-verdicts", action="store_true", default=False,
-                    help="v0.4.3: do NOT filter by the conf verdicts — export every "
-                         "pose (the pre-v0.4.3 behavior)")
+                    help="2.0: do NOT filter by the conf verdicts — export every "
+                         "pose (the pre-2.0 behavior)")
     so.set_defaults(func=lambda a: __import__("scardock_gpu.sdfout", fromlist=["run_sdfout"]).run_sdfout(a))
 
     sv = sub.add_parser("sdfvalidate",
-                        help="VALIDATE SDF FILES (v0.4.3 pdbqt->SDF gate): strict MDL "
+                        help="VALIDATE SDF FILES (2.0 pdbqt->SDF gate): strict MDL "
                              "checks per block (counting line, atom/bond line counts, "
                              "bond indices/orders) + strict RDKit parse with ZERO "
                              "parser warnings (a warning = non-standard line that "

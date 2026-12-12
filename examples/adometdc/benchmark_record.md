@@ -1,4 +1,4 @@
-# AdoMetDC positive-control benchmark record (v0.4.3)
+# AdoMetDC positive-control benchmark record (2.0)
 
 Reproducible, fully LOCAL benchmark (no RCSB network) for the AdoMetDC
 PYR-68 covalent-inhibitor set. All parameters below are the ones the shipped
@@ -34,7 +34,7 @@ values for this exact case.
 | receptor | ADFR `prepare_receptor --bin` at `/data/programs/ADFRsuite-1.0/bin/prepare_receptor`, both chains |
 | site (pocket) | **P2Rank pocket1, rank 1, probability 0.862**, **EXPANDED to cover PYR A_68** at the A/B interface (the PYR residue is added to the pocket's C-alpha set) |
 | box (before integer rounding) | raw P2Rank **18.408 × 16.392 × 17.842 Å** |
-| box (after v0.4.3 integer ceiling) | **19 × 17 × 18 Å** |
+| box (after 2.0 integer ceiling) | **19 × 17 × 18 Å** |
 | box center | **(−18.493, −7.758, 8.644)** (left unrounded) |
 | dock engine | **AutoDock Vina 1.1.2** (CPU) |
 | exhaustiveness | **30** |
@@ -44,9 +44,9 @@ values for this exact case.
 | parallelism | `--ligand-parallel 4 --threads 8` (4 ligands × 8 CPUs) |
 | ligand prep (dbprep) | RDKit 3D all-H, **force-field mmff** (verified best on this set) |
 | conf rule | **score ≤ −7.3 kcal/mol AND pocketVina affinity density ≤ −0.28 kcal/mol/HA AND dist(bonding-N … PYR-C) ≤ 3.5 Å** on ANY of the top-10 conformations |
-| dist cutoff (v0.4.3) | **3.5 Å** (raised from the 2023 3.0 Å: the 3DZ7_O8M conformer 7 sits ~3.5 Å from the PYR-C bond atom and is a good binder) |
+| dist cutoff (2.0) | **3.5 Å** (raised from the 2023 3.0 Å: the 3DZ7_O8M conformer 7 sits ~3.5 Å from the PYR-C bond atom and is a good binder) |
 | SDF export | **meeko** pdbqt→SDF, ALL docked conformers kept |
-| final dir (v0.4.3) | **ONLY the pass==1 ligands** (SDFs) + the final reports: a **filtered** `ligand_verdicts.tsv` (final/pass==1 rows only -- the FULL table lives in `04_conf/`) + `identification.tsv` + `meta_info.csv` (the latter ONE ROW PER LIGAND, vendor keyword from the input SDF). The per-conformer `conformations.tsv.gz` stays in `04_conf/` (NOT in the final dir, plain or compressed) |
+| final dir (2.0) | **ONLY the pass==1 ligands** (SDFs) + the final reports: a **filtered** `ligand_verdicts.tsv` (final/pass==1 rows only -- the FULL table lives in `04_conf/`) + `identification.tsv` + `meta_info.csv` (the latter ONE ROW PER LIGAND, vendor keyword from the input SDF). The per-conformer `conformations.tsv.gz` stays in `04_conf/` (NOT in the final dir, plain or compressed) |
 
 ## Non-covalENT controls (EXCLUDED — no PYR bonding atom resolved)
 
@@ -70,7 +70,7 @@ test with `--exclude`.
 | `1I7B_SMM` | −8.0 |
 | `AbeAdo_MDL73811` | −7.9 |
 
-## Expected outcome (v0.4.3)
+## Expected outcome (2.0)
 
 - **11 / 11 dock OK** (Vina 1.1.2, meeko SDF export, all docked conformers kept).
 - **8 / 11 PASS the conf rule** in the reference clean run
@@ -83,7 +83,7 @@ test with `--exclude`.
     - `1I7B_SMM` — best density −0.264 vs cutoff −0.28 (score −7.4 OK, dist OK)
     - `3DZ6_M8E` — best density −0.271 vs cutoff −0.28 (score −7.6 OK, dist OK)
     - `3DZ7_O8M` — best dist 3.535 Å vs cutoff 3.50 Å (score −8.4 OK, density OK);
-      under the pre-v0.4.3 3.0 Å cutoff it failed the same way; the conformer
+      under the pre-2.0 3.0 Å cutoff it failed the same way; the conformer
       the user visually approved sits ~3.5 Å from the PYR-C bond atom
 - With the **unrounded P2Rank box (18.4×16.4×17.8)** the same day's run gave
   **10 / 11 PASS** (SMM, M8E passed at density −0.286/−0.293; O8M still 3.54 Å
@@ -106,7 +106,7 @@ test with `--exclude`.
 - The ligand literally named `8` is a genuine control ID and must survive
   name handling (no `int()` coercion of ligand names in the filter/meta path).
 - `scarify` on an **already-processed** PDB is safe: the target residue being
-  already absent is a no-op ("delete" is idempotent) and logged (v0.4.3).
+  already absent is a no-op ("delete" is idempotent) and logged (2.0).
 
 ## GPU cross-validation (2026-11-17)
 - PocketVina-GPU (default GPU pipeline): 11/11 covalent verdicts identical to CPU Vina 1.1.2 (8/11 pass; SMM/M8E density, O8M bond — same borderlines).

@@ -307,7 +307,7 @@ def fix_pdbqt_types(path: str) -> bool:
 
 
 def _apply_exclude(names, args):
-    """v0.4.3: drop ligands named in --exclude (comma/space separated;
+    """2.0: drop ligands named in --exclude (comma/space separated;
     exact ligand name or trailing substring, case-sensitive). Lets a
     covalent test set exclude known non-covalent entries of the same site.
     """

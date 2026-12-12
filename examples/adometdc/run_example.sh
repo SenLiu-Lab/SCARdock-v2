@@ -1,6 +1,6 @@
 #!/bin/bash
 # SCARdock release example — AdoMetDC (3DZ5) PYR-68 covalent-inhibitor benchmark.
-# FRESH, FULLY-LOCAL pipeline (v0.4.3): NO RCSB network (uses the shipped
+# FRESH, FULLY-LOCAL pipeline (2.0): NO RCSB network (uses the shipped
 # 3DZ5.pdb), P2Rank site box via `sites`, Vina 1.1.2, meeko SDF, and a
 # verdict-filtered final dir (ONLY pass==1 ligands + the conf reports).
 #
@@ -8,7 +8,7 @@
 #   scarify : LOCAL PDB (3DZ5.pdb) -> SCAR-edited chain A (PYR-68 deleted, A+B kept)
 #   receptor: ADFR `prepare_receptor -A` (adds hydrogens), both chains
 #   sites   : P2Rank pocket1 (prob 0.862) EXPANDED to cover PYR A_68 -> 19x17x18 box
-#   dbprep  : 2D SDF -> RDKit 3D all-H (mmff) -> PDBQT -> v0.4.3 validation gate
+#   dbprep  : 2D SDF -> RDKit 3D all-H (mmff) -> PDBQT -> 2.0 validation gate
 #   dock    : Vina 1.1.2, box from sites, 11 covalent ligands (4 parallel x 8 threads)
 #   conf    : score <= -7.3 AND density <= -0.28 AND dist(PYR-C) <= 3.5 A, top-10
 #   sdfout  : meeko SDF (all conformers), FINAL DIR = pass==1 ligands + reports
@@ -77,11 +77,11 @@ LPAR="${LPAR:-4}"                                      # --ligand-parallel
 FF="${FF:-mmff}"                                       # verified best on this set
 SCORE_THR="${SCORE_THR:--7.3}"
 AD_THR="${AD_THR:-0.28}"
-DIST_THR="${DIST_THR:-3.5}"                            # v0.4.3 default (was 3.0)
+DIST_THR="${DIST_THR:-3.5}"                            # 2.0 default (was 3.0)
 BOND_ATOM="${BOND_ATOM:-C}"                            # PYR-68 C2 adduct carbon
 EXCLUDE="${EXCLUDE:-3H0V_M2T,3H0W_N8M,1I7C_MGBG,nsc354961}"  # NON-covalent controls
 
-echo "== SCARdock AdoMetDC benchmark (v0.4.3, fully local) -> $OUT"
+echo "== SCARdock AdoMetDC benchmark (2.0, fully local) -> $OUT"
 echo "   scardock CLI: $SCARDOCK"
 echo "   PDB(LOCAL)  : $PDB"
 echo "   SDF         : $SDF"
@@ -128,7 +128,7 @@ say "2/6 sites (P2Rank pocket EXPANDED to PYR A_68 -> 19x17x18 box)"
 chk "site_box.json present" "test -s 02_sites/site_box.json"
 SZ=$("$CLI_DIR/python" -c "import json;print('x'.join(str(s) for s in json.load(open('02_sites/site_box.json'))['size']))" 2>/dev/null \
    || python3 -c "import json;print('x'.join(str(s) for s in json.load(open('02_sites/site_box.json'))['size']))")
-echo "P2Rank site box: $SZ (integer-rounded per v0.4.3; must be 19x17x18)"
+echo "P2Rank site box: $SZ (integer-rounded per 2.0; must be 19x17x18)"
 
 say "3/6 dbprep (2D SDF -> RDKit 3D all-H [ff=$FF] -> PDBQT -> validation gate)"
 "$SCARDOCK" dbprep --sdf "$SDF" --out prepared_db --force-field "$FF"

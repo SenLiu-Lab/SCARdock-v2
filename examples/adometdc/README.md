@@ -80,7 +80,7 @@ is 0 (cofactor removed from the edited chain), atom count ~2.9 k
 MGLTools as the automatic fallback — pin one with `--bin` or
 `SCARDOCK_ADFR_BIN` / `SCARDOCK_MGLTOOLS`.
 
-### 3 — Prepare the ligand dataset (dbprep) — the standard protocol (v0.4.3)
+### 3 — Prepare the ligand dataset (dbprep) — the standard protocol (2.0)
 
 ```bash
 scardock dbprep --sdf examples/adometdc/adometdc_control_ligands.sdf \
@@ -94,14 +94,14 @@ the input SDF blocks are **2D**; dbprep therefore (1) parses each block,
 `default` = RDKit's current default FF for general use; **mmff** verified
 best on this AdoMetDC control set) — (4) converts to PDBQT with meeko,
 which removes non-polar Hs and keeps polar Hs (plus `REMARK SMILES IDX`).
-(5) **v0.4.3 validation gate:** every generated PDBQT is checked for
+(5) **2.0 validation gate:** every generated PDBQT is checked for
 3D-ness (not all z == 0), linear spread > 1 Å and heavy-heavy bond lengths
 in 0.25–2.0 Å; **only PASSing ligands are written to `pdbqt/`** and may
 proceed to docking. Per-ligand results land in
 `prepared_db/validation.tsv` (+ `manifest.json`). `--no-validate` disables
 the gate (not recommended); `--keep-invalid` writes FAILing PDBQTs too for
 diagnostics. This gate is what catches 2SDF blocks that fail 3D embedding
-upstream (e.g. the MGBG/SAM486A implicit-H vendor quirk fixed in v0.4.3) —
+upstream (e.g. the MGBG/SAM486A implicit-H vendor quirk fixed in 2.0) —
 crucial for big libraries.
 
 `check`: `prepared_db/pdbqt/` has 15 files and `validation.tsv` has
@@ -121,7 +121,7 @@ scardock dock --scar 01_scar \
    --exhaustiveness 30 --num-modes 20 --energy-range 3 --seed 42 \
    --out 03_dock
 ```
-`--exclude` (v0.4.3) keeps the known **non-covalent** entries of this site
+`--exclude` (2.0) keeps the known **non-covalent** entries of this site
 out of the covalent test — the 11 covalent ligands are docked.
 (`--engine cli` / PocketVina-GPU needs an OpenCL GPU ≥ 24 GB;
 `--engine gpu` / SCARdock-gpu additionally needs ADFR grid maps for the
@@ -140,7 +140,7 @@ scardock conf --pose-dir 03_dock --scar 01_scar --prepared prepared_db \
 Semantics: a ligand **PASSES if at least one of its top-10 conformations
 fulfils all three** — score ≤ −7.3 **and** affinity density (score/heavy
 atom) ≤ 0.28 **and** bonding-atom (terminal −NH₂ N) distance to the PYR
-adduct C ≤ 3.5 Å (v0.4.3 default; the 2023 3.0 Å dropped 3DZ7_O8M) — and the pass is attributed to the *best rule-passing*
+adduct C ≤ 3.5 Å (2.0 default; the 2023 3.0 Å dropped 3DZ7_O8M) — and the pass is attributed to the *best rule-passing*
 conformation.
 `check`: `04_conf/ligand_verdicts.tsv` → **11 covalent ligands PASS** (the
 4 excluded non-covalents have no rows; MGBG, when docked separately, FAILS).
@@ -170,7 +170,7 @@ consistently. `check`: `05_final/` has one `<LIGAND>_out.sdf` per docked
 ligand plus `identification.tsv` with **unmapped_atoms = 0** on every row
 (`h_dropped` shows how many 2D-only Hs were removed per ligand — expected).
 
-> **Note (v0.4.3):** the *combined* final SDF is optional (`sdfout
+> **Note (2.0):** the *combined* final SDF is optional (`sdfout
 > --combined`) — the per-ligand SDFs + `identification.tsv` are the
 > deliverable.
 
@@ -178,7 +178,7 @@ ligand plus `identification.tsv` with **unmapped_atoms = 0** on every row
 
 An AI agent (Hermes, Claude, GPT, Codex, …) can validate a whole install by
 executing this README as its first task: it exercises all the commands,
-RCSB access, receptor prep, dbprep (incl. the v0.4.3 validation gate),
+RCSB access, receptor prep, dbprep (incl. the 2.0 validation gate),
 docking and the filter — and lands on the single, unambiguous acceptance
 bar (**11 covalent ligands PASS under the strict 3-criterion rule**). See
 the repo's `agents/PROTOCOL_AGENT.md` (and the docs *Agent* page) for the
@@ -192,5 +192,5 @@ full production protocol this example is a miniature of.
 | receptor prep fails | install ADFRsuite (`prepare_receptor`) or MGLTools; or point `SCARDOCK_ADFR_BIN`/`SCARDOCK_MGLTOOLS` at an existing install |
 | `dock` fails on some ligand PDBQT types | the package auto-normalizes AD4 special types (CG0/G0/OD1/…) — if you still see parse errors, re-run `dbprep --re-prepare` |
 | GPU engine dies `CL_OUT_OF_HOST_MEMORY` | 12-GB Volta limitation (driver reserves ~13.7 GiB); use another card ≥ 24 GB or `--engine vina` |
-| ligand looks 2D/flat in a viewer | the v0.4.3 validation gate should have blocked it — check `prepared_db/validation.tsv`; if the block genuinely fails 3D embedding, inspect the vendor block (valence/implicit-H issues) |
+| ligand looks 2D/flat in a viewer | the 2.0 validation gate should have blocked it — check `prepared_db/validation.tsv`; if the block genuinely fails 3D embedding, inspect the vendor block (valence/implicit-H issues) |
 | verdicts differ from the reference | check the three thresholds and the covalent atom (`C` for the *current* RCSB 3DZ5, (−22.695, −11.567, 10.587); `C2` at (8.269, −5.696, 46.870) for 2023-style re-preparations) — they are site-specific values, not defaults for other targets |
